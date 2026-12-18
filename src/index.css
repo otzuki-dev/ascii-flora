@@ -1,0 +1,180 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-sans: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-serif: 'Unbounded', 'Manrope', sans-serif;
+    --font-display: 'Unbounded', 'Manrope', sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+    /* Signature Palette: Pastel Zelyonka Mint & Iris Purple */
+    --zelyonka-fill: #58d5a7;
+    --zelyonka-fill-hover: #42c595;
+    --zelyonka-ink: #147d5b;
+    --purple-fill: #c5aeff;
+    --purple-ink: #6746c4;
+  }
+
+  .dark {
+    --zelyonka-fill: #6ce6bc;
+    --zelyonka-fill-hover: #56dbb0;
+    --zelyonka-ink: #6ce6bc;
+    --purple-fill: #c5aeff;
+    --purple-ink: #c5aeff;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  .dark body {
+    letter-spacing: 0.008em;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+}
+
+.font-serif-editorial {
+  font-family: var(--font-display);
+  font-feature-settings: "ss01" 1, "kern" 1;
+}
+
+.font-display-arch {
+  font-family: var(--font-sans);
+  font-feature-settings: "cv02" 1, "cv03" 1, "kern" 1;
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+/* Soft Blue-Noise Atmospheric Micro-Dither Veil (Bitmap-backed via App.tsx, zero SVG filter lag) */
+.blue-noise-overlay {
+  background-repeat: repeat;
+  background-size: 128px 128px;
+}
+
+/* Fine Marble & Iris Stipple Coordinate Grid */
+.retro-grid-bg {
+  background-image:
+    radial-gradient(circle, rgba(103, 70, 196, 0.07) 1px, transparent 1px),
+    radial-gradient(circle, rgba(20, 125, 91, 0.055) 1px, transparent 1px),
+    linear-gradient(to right, rgba(16, 26, 21, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(16, 26, 21, 0.025) 1px, transparent 1px);
+  background-size: 28px 28px, 42px 42px, 56px 56px, 56px 56px;
+  background-position: 0 0, 14px 14px, 0 0, 0 0;
+}
+
+.dark .retro-grid-bg {
+  background-image:
+    radial-gradient(circle, rgba(197, 174, 255, 0.08) 1px, transparent 1px),
+    radial-gradient(circle, rgba(108, 230, 188, 0.06) 1px, transparent 1px),
+    linear-gradient(to right, rgba(236, 244, 239, 0.02) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(236, 244, 239, 0.02) 1px, transparent 1px);
+  background-size: 28px 28px, 42px 42px, 56px 56px, 56px 56px;
+  background-position: 0 0, 14px 14px, 0 0, 0 0;
+}
+
+/* Signature Diagonal-Notched Chamfer Silhouette (Sole Unified Button Architecture) */
+@layer components {
+  .btn-notched {
+    position: relative;
+    overflow: hidden;
+    clip-path: polygon(
+      0% 0%,
+      calc(100% - 9px) 0%,
+      100% 9px,
+      100% 100%,
+      9px 100%,
+      0% calc(100% - 9px)
+    );
+  }
+
+  .btn-notched::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      115deg,
+      transparent 20%,
+      rgba(255, 255, 255, 0.34) 46%,
+      rgba(197, 174, 255, 0.36) 54%,
+      transparent 80%
+    );
+    transform: translate3d(-135%, 0, 0);
+    transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: none;
+  }
+
+  .btn-notched:hover::after {
+    transform: translate3d(135%, 0, 0);
+  }
+}
+
+/* Feathered Retro Pastel Gradient Orbs (Static ambient glow so Hero frosted blur stays crisp) */
+.aurora-orb-a {
+  transform: translate3d(2%, 1%, 0) scale(1.04);
+}
+
+.aurora-orb-b {
+  transform: translate3d(-2%, 0%, 0) scale(1.05);
+}
+
+.aurora-orb-c {
+  transform: translate3d(2%, -1%, 0) scale(1.04);
+}
+
+/* Continuous Infinite Dual-Row Orbital Marquees */
+@keyframes marquee-left {
+  0% {
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes marquee-right {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0%, 0, 0);
+  }
+}
+
+.animate-marquee-left {
+  display: flex;
+  flex-wrap: nowrap;
+  width: max-content;
+  animation: marquee-left 62s linear infinite;
+  will-change: transform;
+}
+
+.animate-marquee-right {
+  display: flex;
+  flex-wrap: nowrap;
+  width: max-content;
+  animation: marquee-right 78s linear infinite;
+  will-change: transform;
+}
+
+@keyframes retro-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+.animate-retro-float {
+  animation: retro-float 5.8s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+  will-change: transform;
+}

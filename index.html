@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Arshak Akopian — Digital Designer &amp; Frontend Developer · OTZUKI</title>
+    <meta
+      name="description"
+      content="Portfolio of Arshak Akopian — Design &amp; Development at OTZUKI. Custom websites, interactive UI systems, kinetic motion, and real-time ASCII graphics."
+    />
+    <meta
+      property="og:title"
+      content="Arshak Akopian — Digital Designer &amp; Frontend Developer · OTZUKI"
+    />
+    <meta
+      property="og:description"
+      content="Portfolio of Arshak Akopian — Design &amp; Development at OTZUKI. Custom websites, interactive UI systems, kinetic motion, and real-time ASCII graphics."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700&family=Unbounded:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('portfolio-theme');
+          if (saved === 'light') {
+            document.documentElement.classList.remove('dark');
+          } else {
+            document.documentElement.classList.add('dark');
+          }
+          var savedLocale = localStorage.getItem('portfolio-locale');
+          if (savedLocale === 'en' || savedLocale === 'uk' || savedLocale === 'ru') {
+            document.documentElement.lang = savedLocale;
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#F4F7F5] text-[#0E1A15] dark:bg-[#070C0A] dark:text-[#ECF4EF] antialiased selection:bg-[#70E8BD] selection:text-[#071610]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
