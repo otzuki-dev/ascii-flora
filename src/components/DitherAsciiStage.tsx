@@ -60,6 +60,17 @@ const STAGE_SCENES: StageSceneConfig[] = [
   },
 ];
 
+// One discrete backdrop per section: cosmos only in hero, poppy meadow in slides/lab, atrium in works, floral bust in approach/contact.
+const SECTION_SCENES: Array<{ id: string; scene: number }> = [
+  { id: 'slides', scene: 1 },
+  { id: 'lab', scene: 1 },
+  { id: 'works', scene: 3 },
+  { id: 'approach', scene: 2 },
+  { id: 'contact', scene: 2 },
+];
+const SCENE_SWITCH_PROBE = 0.36;
+const ANIMATION_FRAME_MS = 110;
+
 const PETAL_GLYPHS = ['✿', '✦', '*', '✽', '·'] as const;
 const ATLAS_GLYPHS = [
   '.',
@@ -84,6 +95,76 @@ const ATLAS_GLYPHS = [
 ] as const;
 
 const GLYPH_INDEX = new Map<string, number>(ATLAS_GLYPHS.map((g, i) => [g, i]));
+
+const smoothStippleGrid = (
+  lums: Float32Array,
+  blossom: Float32Array,
+  toneGrid: Uint8Array,
+  width: number,
+  height: number
+) => {
+  const size = width * height;
+  const nextLums = new Float32Array(size);
+  const nextBlossom = new Float32Array(size);
+  const nextTone = new Uint8Array(size);
+
+  for (let y = 0; y < height; y++) {
+    const yUp = y > 0 ? y - 1 : 0;
+    const yDown = y < height - 1 ? y + 1 : height - 1;
+    for (let x = 0; x < width; x++) {
+      const xLeft = x > 0 ? x - 1 : 0;
+      const xRight = x < width - 1 ? x + 1 : width - 1;
+      let lum = 0;
+      let bl = 0;
+      let wsum = 0;
+      let w0 = 0;
+      let w1 = 0;
+      let w2 = 0;
+      let w3 = 0;
+
+      for (let ky = 0; ky < 3; ky++) {
+        const yy = ky === 0 ? yUp : ky === 1 ? y : yDown;
+        const wy = ky === 1 ? 2 : 1;
+        const row = yy * width;
+        for (let kx = 0; kx < 3; kx++) {
+          const xx = kx === 0 ? xLeft : kx === 1 ? x : xRight;
+          const wt = wy * (kx === 1 ? 2 : 1);
+          const idx = row + xx;
+          lum += lums[idx] * wt;
+          bl += blossom[idx] * wt;
+          wsum += wt;
+          const tone = toneGrid[idx];
+          if (tone === 0) w0 += wt;
+          else if (tone === 1) w1 += wt;
+          else if (tone === 2) w2 += wt;
+          else if (tone === 3) w3 += wt;
+        }
+      }
+
+      const i = y * width + x;
+      nextLums[i] = lum / wsum;
+      nextBlossom[i] = bl / wsum;
+      let tone = 0;
+      let best = w0;
+      if (w1 > best) {
+        best = w1;
+        tone = 1;
+      }
+      if (w2 > best) {
+        best = w2;
+        tone = 2;
+      }
+      if (w3 > best) {
+        tone = 3;
+      }
+      nextTone[i] = tone;
+    }
+  }
+
+  lums.set(nextLums);
+  blossom.set(nextBlossom);
+  toneGrid.set(nextTone);
+};
 
 /**
  * GPU-Atlas Accelerated Living Botanical Flower-Field ASCII Engine.
@@ -115,8 +196,8 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
 
   const ripplesRef = useRef<AsciiRipple[]>([]);
   const petalsRef = useRef<FloatingPetal[]>([]);
-  const scrollProgressRef = useRef<number>(0);
-  const scrollYRef = useRef<number>(0);
+  const activeSceneRef = useRef<number>(0);
+  const heroActiveRef = useRef<boolean>(true);
   const isDarkRef = useRef(isDark);
 
   // Offscreen Native-DPR Glyph Atlas [row = tone * 2 + alphaTier][col = glyphIndex]
@@ -129,12 +210,12 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
     dpr: number;
     dark: boolean;
   } | null>(null);
-  const needsThemeRedrawRef = useRef<boolean>(false);
+  const needsRedrawRef = useRef<boolean>(false);
 
   useEffect(() => {
     isDarkRef.current = isDark;
     atlasRef.current = null;
-    needsThemeRedrawRef.current = true;
+    needsRedrawRef.current = true;
   }, [isDark]);
 
   useEffect(() => {
@@ -185,6 +266,8 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
                 toneGrid[i] = 2; // Rose Quartz / deep stamen crowns
               } else if (classified.kind === 'foliage') {
                 toneGrid[i] = 0; // Pastel Zelyonka slender stems & leaves
+              } else if (classified.kind === 'sky') {
+                toneGrid[i] = 255; // Keep sky out of tone votes during smoothing
               } else {
                 toneGrid[i] = 3;
               }
@@ -218,6 +301,10 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
           }
         }
 
+        if (scene.mode === 'upward-cosmos') {
+          smoothStippleGrid(lums, blossom, toneGrid, sampleW, sampleH);
+        }
+
         gridsRef.current[index] = {
           w: sampleW,
           h: sampleH,
@@ -226,6 +313,7 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
           toneGrid,
           mode: scene.mode,
         };
+        needsRedrawRef.current = true;
       };
       img.src = scene.src;
     });
@@ -238,13 +326,42 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
   useEffect(() => {
     const updateScroll = () => {
       const y = window.scrollY;
-      scrollYRef.current = y;
-      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      scrollProgressRef.current = Math.min(1, Math.max(0, y / maxScroll));
+
+      const probe = y + window.innerHeight * SCENE_SWITCH_PROBE;
+      const heroEl = document.querySelector<HTMLElement>('main > section');
+      const heroEnded = heroEl
+        ? heroEl.getBoundingClientRect().bottom + y <= probe
+        : y >= window.innerHeight * 0.9;
+      let nextScene = heroEnded ? 1 : 0;
+      for (const section of SECTION_SCENES) {
+        const el = document.getElementById(section.id);
+        if (el && el.getBoundingClientRect().top + y <= probe) {
+          nextScene = section.scene;
+        }
+      }
+      if (nextScene !== activeSceneRef.current) {
+        activeSceneRef.current = nextScene;
+        needsRedrawRef.current = true;
+      }
+
+      const heroActive = !heroEnded;
+      if (heroActive !== heroActiveRef.current) {
+        heroActiveRef.current = heroActive;
+        needsRedrawRef.current = true;
+        if (!heroActive) {
+          pointerRef.current = { x: -1, y: -1, vx: 0, vy: 0, lastActiveTs: 0 };
+          ripplesRef.current = [];
+          petalsRef.current = [];
+        }
+      }
     };
     updateScroll();
     window.addEventListener('scroll', updateScroll, { passive: true });
-    return () => window.removeEventListener('scroll', updateScroll);
+    window.addEventListener('resize', updateScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', updateScroll);
+      window.removeEventListener('resize', updateScroll);
+    };
   }, []);
 
   useEffect(() => {
@@ -282,14 +399,14 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
             'rgba(252, 244, 218, 1.0)',
           ]
         : [
-            'rgba(16, 118, 84, 0.64)',
-            'rgba(11, 96, 68, 0.98)',
-            'rgba(99, 64, 196, 0.68)',
-            'rgba(82, 44, 184, 1.0)',
-            'rgba(186, 48, 96, 0.78)',
-            'rgba(196, 36, 86, 1.0)',
-            'rgba(136, 98, 26, 0.74)',
-            'rgba(122, 84, 18, 0.98)',
+            'rgba(4, 93, 63, 0.92)',
+            'rgba(2, 60, 40, 1.0)',
+            'rgba(64, 38, 156, 0.92)',
+            'rgba(42, 18, 116, 1.0)',
+            'rgba(146, 24, 68, 0.94)',
+            'rgba(108, 10, 44, 1.0)',
+            'rgba(112, 74, 6, 0.94)',
+            'rgba(76, 44, 2, 1.0)',
           ];
 
       const atlasCanvas = document.createElement('canvas');
@@ -329,6 +446,13 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
     let compositeGrid = new Float32Array(1);
     let compositeBlossom = new Float32Array(1);
     let compositeTone = new Uint8Array(1);
+    let rowWind = new Float32Array(0);
+    let rowWindCol = new Float32Array(0);
+    let rowDrift = new Float32Array(0);
+    let rowSin = new Float32Array(0);
+    let colWind = new Float32Array(0);
+    let colDrift = new Float32Array(0);
+    let colSin = new Float32Array(0);
 
     const resizeCanvas = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -358,16 +482,13 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
         return;
       }
 
-      const pointerActiveRecent = now - pointerRef.current.lastActiveTs < 550;
-      const hasParticles = ripplesRef.current.length > 0 || petalsRef.current.length > 0;
-      const inHero = scrollYRef.current < sizeRef.current.height * 1.25;
+      const heroActive = heroActiveRef.current;
+      const pointerActiveRecent = heroActive && now - pointerRef.current.lastActiveTs < 550;
 
-      // Calm, understated idle cadence; instant redraw on theme change
-      const minFrameMs = pointerActiveRecent || hasParticles ? 110 : inHero ? 720 : 1000;
-      if (!needsThemeRedrawRef.current && now - lastRenderTs < minFrameMs) {
+      if (!needsRedrawRef.current && now - lastRenderTs < ANIMATION_FRAME_MS) {
         return;
       }
-      needsThemeRedrawRef.current = false;
+      needsRedrawRef.current = false;
       lastRenderTs = now;
 
       const dt = Math.min(0.18, (now - lastTs) / 1000);
@@ -377,13 +498,13 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
       pointerRef.current.vx *= Math.pow(0.06, dt);
       pointerRef.current.vy *= Math.pow(0.06, dt);
 
-      if (ripplesRef.current.length > 0) {
+      if (heroActive && ripplesRef.current.length > 0) {
         ripplesRef.current = ripplesRef.current
           .map((r) => ({ ...r, age: r.age + dt }))
           .filter((r) => r.age < 1.15);
       }
 
-      if (petalsRef.current.length > 0) {
+      if (heroActive && petalsRef.current.length > 0) {
         petalsRef.current = petalsRef.current
           .map((p) => ({
             ...p,
@@ -399,9 +520,10 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // Ultra-crisp high-detail botanical ASCII lattice (6x7 balanced precision & speed)
-      const cellW = width < 640 ? 5 : 6;
-      const cellH = width < 640 ? 7 : 7;
+      // Finer lattice in hero so the large cosmos flowers stay crisp and readable
+      const isHeroScene = activeSceneRef.current === 0;
+      const cellW = isHeroScene ? 4 : width < 640 ? 5 : 6;
+      const cellH = isHeroScene ? 5 : 7;
       const cols = Math.ceil(width / cellW);
       const rows = Math.ceil(height / cellH);
 
@@ -409,6 +531,33 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
         compositeGrid = new Float32Array(cols * rows);
         compositeBlossom = new Float32Array(cols * rows);
         compositeTone = new Uint8Array(cols * rows);
+      }
+      if (isHeroScene) {
+        if (rowWind.length !== rows) {
+          rowWind = new Float32Array(rows);
+          rowWindCol = new Float32Array(rows);
+          rowDrift = new Float32Array(rows);
+          rowSin = new Float32Array(rows);
+        }
+        if (colWind.length !== cols) {
+          colWind = new Float32Array(cols);
+          colDrift = new Float32Array(cols);
+          colSin = new Float32Array(cols);
+        }
+        for (let r = 0; r < rows; r++) {
+          const ny = r / Math.max(1, rows - 1);
+          const weight = Math.max(0.15, 0.88 - ny * 0.55);
+          rowWind[r] = Math.sin(ny * 3.8 + time * 0.65) * 0.0022 * weight;
+          rowWindCol[r] = 0.35 * 0.0022 * weight;
+          rowDrift[r] = Math.cos(ny * 1.6);
+          rowSin[r] = Math.sin(ny * 1.6);
+        }
+        for (let c = 0; c < cols; c++) {
+          const nx = c / Math.max(1, cols - 1);
+          colWind[c] = Math.sin(nx * 2.2 + time * 0.65);
+          colDrift[c] = Math.cos(nx * 4.2 - time * 0.52);
+          colSin[c] = Math.sin(nx * 4.2 - time * 0.52);
+        }
       }
 
       const dark = isDarkRef.current;
@@ -418,44 +567,25 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
       const pvx = pointerRef.current.vx;
       const pvy = pointerRef.current.vy;
       const ripples = ripplesRef.current;
-      const scrollP = scrollProgressRef.current;
       const boxAspect = width / Math.max(1, height);
 
-      // Hold the upward cosmos meadow cleanly across Hero before morphing down the page
-      const shiftedP = scrollP <= 0.14 ? 0 : (scrollP - 0.14) / 0.86;
-      const sceneFloat = shiftedP * (STAGE_SCENES.length - 1);
-      const idxA = Math.min(STAGE_SCENES.length - 1, Math.floor(sceneFloat));
-      const idxB = Math.min(STAGE_SCENES.length - 1, idxA + 1);
-      const blend = sceneFloat - idxA;
+      const grid =
+        gridsRef.current[activeSceneRef.current] ?? gridsRef.current.find(Boolean) ?? null;
 
-      const gridA = gridsRef.current[idxA] ?? gridsRef.current.find(Boolean) ?? null;
-      const gridB = blend > 0.01 ? gridsRef.current[idxB] ?? gridA : null;
-
-      // Precompute cover mapping scalars for gridA & optional gridB (zero per-cell object allocs)
+      // Precompute cover mapping scalars (zero per-cell object allocs)
       // Anchor upward-cosmos cleanly to the bottom edge so stems grow tall out of the viewport base
       let axStart = 0, axSpan = 1, ayStart = 0, aySpan = 1;
-      if (gridA) {
-        const imgAspectA = gridA.w / gridA.h;
-        if (imgAspectA > boxAspect) {
-          axSpan = boxAspect / imgAspectA;
+      if (grid) {
+        const imgAspect = grid.w / grid.h;
+        if (imgAspect > boxAspect) {
+          axSpan = boxAspect / imgAspect;
           axStart =
-            gridA.mode === 'upward-cosmos'
+            grid.mode === 'upward-cosmos'
               ? Math.max(0, Math.min(1 - axSpan, 0.14))
               : (1 - axSpan) * 0.5;
         } else {
-          aySpan = imgAspectA / boxAspect;
-          ayStart = gridA.mode === 'upward-cosmos' ? 1 - aySpan : (1 - aySpan) * 0.5;
-        }
-      }
-      let bxStart = 0, bxSpan = 1, byStart = 0, bySpan = 1;
-      if (gridB) {
-        const imgAspectB = gridB.w / gridB.h;
-        if (imgAspectB > boxAspect) {
-          bxSpan = boxAspect / imgAspectB;
-          bxStart = (1 - bxSpan) * 0.5;
-        } else {
-          bySpan = imgAspectB / boxAspect;
-          byStart = (1 - bySpan) * 0.5;
+          aySpan = imgAspect / boxAspect;
+          ayStart = grid.mode === 'upward-cosmos' ? 1 - aySpan : (1 - aySpan) * 0.5;
         }
       }
 
@@ -466,8 +596,15 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
 
         for (let c = 0; c < cols; c++) {
           const nx = c / Math.max(1, cols - 1);
-          let swayX = (waveBase + Math.sin(nx * 2.2 + time * 0.65) * 0.35) * 0.0022 * breezeHeightWeight;
-          let swayY = Math.cos(nx * 4.2 - time * 0.52 + ny * 1.6) * 0.0011;
+          let swayX: number;
+          let swayY: number;
+          if (isHeroScene) {
+            swayX = rowWind[r] + rowWindCol[r] * colWind[c];
+            swayY = (colDrift[c] * rowDrift[r] - colSin[c] * rowSin[r]) * 0.0011;
+          } else {
+            swayX = (waveBase + Math.sin(nx * 2.2 + time * 0.65) * 0.35) * 0.0022 * breezeHeightWeight;
+            swayY = Math.cos(nx * 4.2 - time * 0.52 + ny * 1.6) * 0.0011;
+          }
 
           if (px >= 0 && py >= 0 && pointerActiveRecent) {
             const dx = (nx - px) * boxAspect;
@@ -487,21 +624,52 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
           let petal = 0;
           let tone = 0;
 
-          if (gridA) {
-            const gxA = Math.min(gridA.w - 1, Math.max(0, ((axStart + sx * axSpan) * gridA.w) | 0));
-            const gyA = Math.min(gridA.h - 1, Math.max(0, ((ayStart + sy * aySpan) * gridA.h) | 0));
-            const sIdxA = gyA * gridA.w + gxA;
-            lum = gridA.data[sIdxA];
-            petal = gridA.blossom[sIdxA];
-            tone = gridA.toneGrid[sIdxA];
-
-            if (gridB) {
-              const gxB = Math.min(gridB.w - 1, Math.max(0, ((bxStart + sx * bxSpan) * gridB.w) | 0));
-              const gyB = Math.min(gridB.h - 1, Math.max(0, ((byStart + sy * bySpan) * gridB.h) | 0));
-              const sIdxB = gyB * gridB.w + gxB;
-              lum = lum * (1 - blend) + gridB.data[sIdxB] * blend;
-              petal = petal * (1 - blend) + gridB.blossom[sIdxB] * blend;
-              if (blend >= 0.5) tone = gridB.toneGrid[sIdxB];
+          if (grid) {
+            const gridX = (axStart + sx * axSpan) * grid.w - 0.5;
+            const gridY = (ayStart + sy * aySpan) * grid.h - 0.5;
+            if (isHeroScene) {
+              const gx = Math.max(0, Math.min(grid.w - 1, gridX));
+              const gy = Math.max(0, Math.min(grid.h - 1, gridY));
+              const x0 = gx | 0;
+              const y0 = gy | 0;
+              const x1 = x0 + 1 < grid.w ? x0 + 1 : x0;
+              const y1 = y0 + 1 < grid.h ? y0 + 1 : y0;
+              const tx = gx - x0;
+              const ty = gy - y0;
+              const i00 = y0 * grid.w + x0;
+              const i10 = y0 * grid.w + x1;
+              const i01 = y1 * grid.w + x0;
+              const i11 = y1 * grid.w + x1;
+              const w00 = (1 - tx) * (1 - ty);
+              const w10 = tx * (1 - ty);
+              const w01 = (1 - tx) * ty;
+              const w11 = tx * ty;
+              lum =
+                grid.data[i00] * w00 +
+                grid.data[i10] * w10 +
+                grid.data[i01] * w01 +
+                grid.data[i11] * w11;
+              petal =
+                grid.blossom[i00] * w00 +
+                grid.blossom[i10] * w10 +
+                grid.blossom[i01] * w01 +
+                grid.blossom[i11] * w11;
+              const toneX = tx < 0.5 ? x0 : x1;
+              const toneY = ty < 0.5 ? y0 : y1;
+              tone = grid.toneGrid[toneY * grid.w + toneX];
+            } else {
+              const sampleX = Math.min(
+                grid.w - 1,
+                Math.max(0, ((axStart + sx * axSpan) * grid.w) | 0)
+              );
+              const sampleY = Math.min(
+                grid.h - 1,
+                Math.max(0, ((ayStart + sy * aySpan) * grid.h) | 0)
+              );
+              const sIdx = sampleY * grid.w + sampleX;
+              lum = grid.data[sIdx];
+              petal = grid.blossom[sIdx];
+              tone = grid.toneGrid[sIdx];
             }
           } else {
             lum = 0.25 + 0.18 * Math.sin(nx * 7 + time) * Math.cos(ny * 7 - time);
@@ -525,7 +693,7 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
       // Exact 1:1 native pixel copy — zero bilinear filtering blur!
       ctx.imageSmoothingEnabled = false;
 
-      const isUpwardCosmos = gridA?.mode === 'upward-cosmos' && blend < 0.35;
+      const isUpwardCosmos = grid?.mode === 'upward-cosmos';
       const edgeSens = isUpwardCosmos ? 0.14 : 0.12;
       const STEM_GRASS_RAMP = '  .,:;|/\\+#';
       const BLOSSOM_RAMP = isUpwardCosmos ? '  ·.:+*o✽✿' : '  ·.:o*✽✿@O';
@@ -675,7 +843,7 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
 
       // Render drifting interactive ASCII petals via fast Atlas blit
       const petals = petalsRef.current;
-      if (petals.length > 0) {
+      if (heroActive && petals.length > 0) {
         for (let i = 0; i < petals.length; i++) {
           const pt = petals[i];
           const toneRow = pt.tone === 'rose' ? 5 : pt.tone === 'zelyonka' ? 1 : 3;
@@ -707,6 +875,7 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
     let lastSpawn = 0;
 
     const onGlobalPointer = (e: PointerEvent) => {
+      if (!heroActiveRef.current) return;
       const { width, height } = sizeRef.current;
       if (width <= 0 || height <= 0) return;
 
@@ -740,6 +909,7 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
     };
 
     const onGlobalClick = (e: MouseEvent) => {
+      if (!heroActiveRef.current) return;
       const { width, height } = sizeRef.current;
       const cx = Math.max(0, Math.min(1, e.clientX / Math.max(1, width)));
       const cy = Math.max(0, Math.min(1, e.clientY / Math.max(1, height)));
