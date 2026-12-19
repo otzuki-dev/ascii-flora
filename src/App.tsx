@@ -516,7 +516,7 @@ export default function App() {
           </div>
 
           {/* Interactive Portfolio Chapters */}
-          <div className="bg-[#F4F7F5]/78 dark:bg-[#070C0A]/86">
+          <div className="bg-[#F4F7F5]/68 dark:bg-[#070C0A]/86">
             <FloatingSlidesDeck
               projects={copy.projects}
               isDark={isDark}

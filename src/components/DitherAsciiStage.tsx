@@ -399,14 +399,14 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
             'rgba(252, 244, 218, 1.0)',
           ]
         : [
-            'rgba(4, 93, 63, 0.92)',
-            'rgba(2, 60, 40, 1.0)',
-            'rgba(64, 38, 156, 0.92)',
-            'rgba(42, 18, 116, 1.0)',
-            'rgba(146, 24, 68, 0.94)',
-            'rgba(108, 10, 44, 1.0)',
-            'rgba(112, 74, 6, 0.94)',
-            'rgba(76, 44, 2, 1.0)',
+            'rgba(0, 48, 30, 1.0)',
+            'rgba(0, 24, 14, 1.0)',
+            'rgba(34, 14, 104, 1.0)',
+            'rgba(16, 4, 60, 1.0)',
+            'rgba(104, 8, 40, 1.0)',
+            'rgba(62, 2, 22, 1.0)',
+            'rgba(82, 46, 0, 1.0)',
+            'rgba(48, 24, 0, 1.0)',
           ];
 
       const atlasCanvas = document.createElement('canvas');
@@ -695,8 +695,14 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
 
       const isUpwardCosmos = grid?.mode === 'upward-cosmos';
       const edgeSens = isUpwardCosmos ? 0.14 : 0.12;
-      const STEM_GRASS_RAMP = '  .,:;|/\\+#';
-      const BLOSSOM_RAMP = isUpwardCosmos ? '  ·.:+*o✽✿' : '  ·.:o*✽✿@O';
+      const STEM_GRASS_RAMP = dark ? '  .,:;|/\\+#' : '  ::;+*|/\\#@';
+      const BLOSSOM_RAMP = dark
+        ? isUpwardCosmos
+          ? '  ·.:+*o✽✿'
+          : '  ·.:o*✽✿@O'
+        : isUpwardCosmos
+          ? '  :+*o✽✿✿@#'
+          : '  :;o*✽✿@O#';
 
       for (let r = 0; r < rows; r++) {
         const yPos = r * cellH * dpr;
