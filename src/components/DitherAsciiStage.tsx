@@ -20,6 +20,7 @@ interface StageSceneConfig {
   src: string;
   mode: StageSceneMode;
   fit?: StageSceneFit;
+  detail?: 'bust';
   cropInset?: { left: number; top: number; right: number; bottom: number };
 }
 
@@ -31,6 +32,7 @@ interface LoadedPhotoGrid {
   toneGrid: Uint8Array; // 0=zelyonka, 1=purple, 2=rose, 3=cloud/champagne
   mode: StageSceneMode;
   fit: StageSceneFit;
+  detail?: 'bust';
 }
 
 interface FloatingPetal {
@@ -59,6 +61,7 @@ const STAGE_SCENES: StageSceneConfig[] = [
     src: '/src/assets/images/hero_greek_floral_bust_1797003866019.jpg',
     mode: 'floral',
     fit: 'contain',
+    detail: 'bust',
   },
   {
     src: '/src/assets/images/lab_greek_floral_atrium_1797003865685.jpg',
@@ -267,7 +270,7 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
         const sw0 = Math.max(1, Math.round(img.width * (inset.right - inset.left)));
         const sh0 = Math.max(1, Math.round(img.height * (inset.bottom - inset.top)));
 
-        const sampleW = 720;
+        const sampleW = scene.detail === 'bust' ? 1080 : 720;
         const sampleH = Math.max(260, Math.round((sh0 / Math.max(1, sw0)) * sampleW));
         const off = document.createElement('canvas');
         off.width = sampleW;
@@ -286,6 +289,7 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
         const lums = new Float32Array(sampleW * sampleH);
         const blossom = new Float32Array(sampleW * sampleH);
         const toneGrid = new Uint8Array(sampleW * sampleH);
+        const isBustScene = scene.detail === 'bust';
 
         for (let y = 0; y < sampleH; y++) {
           const ny = y / Math.max(1, sampleH - 1);
@@ -328,14 +332,32 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
               const chroma = Math.max(r, g, b) - Math.min(r, g, b);
               const warmOrVioletPetal = Math.max(0, (r * 0.62 + b * 0.68 - g * 0.64) * 1.55);
               const brightWhitePetal = Math.max(0, (rawLum - 0.54) * 1.95);
-              const petalScore = Math.min(
-                1,
-                warmOrVioletPetal * 0.8 + brightWhitePetal * 0.68 + chroma * 0.32
-              );
+              const petalScore = isBustScene
+                ? Math.min(
+                    1,
+                    (warmOrVioletPetal * 0.8 +
+                      brightWhitePetal * 0.58 +
+                      chroma * 0.5) *
+                      (0.18 +
+                        0.82 * Math.min(1, Math.max(0, (chroma - 0.06) / 0.16)))
+                  )
+                : Math.min(
+                    1,
+                    warmOrVioletPetal * 0.8 + brightWhitePetal * 0.68 + chroma * 0.32
+                  );
               const oriented = Math.min(1, rawLum * 0.92 + petalScore * 0.32);
-              lums[i] = normalizePhotoLuminance(oriented, 1.44, 0.04);
+              lums[i] = isBustScene
+                ? normalizePhotoLuminance(oriented, 1.12, -0.01)
+                : normalizePhotoLuminance(oriented, 1.44, 0.04);
               blossom[i] = petalScore;
-              toneGrid[i] = petalScore > 0.42 ? (b >= r * 0.88 ? 1 : 2) : 0;
+              toneGrid[i] =
+                petalScore > 0.42
+                  ? b >= r * 0.88
+                    ? 1
+                    : 2
+                  : isBustScene && chroma < 0.18 && rawLum > 0.35
+                    ? 3
+                    : 0;
             }
           }
         }
@@ -352,6 +374,7 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
           toneGrid,
           mode: scene.mode,
           fit: scene.fit ?? 'cover',
+          detail: scene.detail,
         };
         needsRedrawRef.current = true;
         reportSettled();
@@ -567,10 +590,13 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // Finer lattice in hero so the large cosmos flowers stay crisp and readable
+      // Finer lattice in hero and bust scenes so large blossoms and carved details stay crisp
       const isHeroScene = activeSceneRef.current === 0;
-      const cellW = isHeroScene ? 4 : width < 640 ? 5 : 6;
-      const cellH = isHeroScene ? 5 : 7;
+      const grid =
+        gridsRef.current[activeSceneRef.current] ?? gridsRef.current.find(Boolean) ?? null;
+      const isBustScene = grid?.detail === 'bust';
+      const cellW = isHeroScene || isBustScene ? 4 : width < 640 ? 5 : 6;
+      const cellH = isHeroScene || isBustScene ? 5 : 7;
       const cols = Math.ceil(width / cellW);
       const rows = Math.ceil(height / cellH);
 
@@ -616,9 +642,6 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
       const ripples = ripplesRef.current;
       const boxAspect = width / Math.max(1, height);
 
-      const grid =
-        gridsRef.current[activeSceneRef.current] ?? gridsRef.current.find(Boolean) ?? null;
-
       // Precompute cover mapping scalars (zero per-cell object allocs)
       // Anchor upward-cosmos cleanly to the bottom edge so stems grow tall out of the viewport base
       let axStart = 0, axSpan = 1, ayStart = 0, aySpan = 1;
@@ -628,7 +651,7 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
         const imgAspect = grid.w / grid.h;
         if (grid.fit === 'contain') {
           useContain = true;
-          const fitScale = 1;
+          const fitScale = grid.detail === 'bust' ? 1.1 : 1;
           containW = fitScale * (imgAspect >= boxAspect ? 1 : imgAspect / boxAspect);
           containH = fitScale * (imgAspect >= boxAspect ? boxAspect / imgAspect : 1);
           containX = (1 - containW) * 0.5;
@@ -686,7 +709,7 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
             if (srcX >= 0 && srcX <= 1 && srcY >= 0 && srcY <= 1) {
               const gridX = srcX * grid.w - 0.5;
               const gridY = srcY * grid.h - 0.5;
-              if (isHeroScene) {
+              if (isHeroScene || isBustScene) {
                 const gx = Math.max(0, Math.min(grid.w - 1, gridX));
                 const gy = Math.max(0, Math.min(grid.h - 1, gridY));
                 const x0 = gx | 0;
@@ -778,9 +801,11 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
           const breath = 0.008 * Math.sin(c * 0.14 - time * 0.75 + Math.cos(r * 0.14 + time * 0.6));
           const adjLum = lumRaw < 0.08 ? lumRaw : Math.max(0, Math.min(1, lumRaw + breath));
 
+          const isBustStone = isBustScene && semanticTone === 3 && petalScore < 0.34;
           const isSharpStemRidge =
             isUpwardCosmos && edge > 0.32 && petalScore < 0.68 && ny > 0.36;
           const isFlowerCell =
+            !isBustStone &&
             !isSharpStemRidge &&
             (petalScore > 0.34 ||
               semanticTone === 2 ||
@@ -878,6 +903,9 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
             } else {
               toneRow = cellHash < 150 ? 2 + bright : 4 + bright;
             }
+          } else if (isBustStone) {
+            const bright = adjLum > 0.34 || edge > 0.18 ? 1 : 0;
+            toneRow = 6 + bright;
           } else {
             const bright = adjLum > 0.34 || edge > 0.18 ? 1 : 0;
             toneRow = ny > 0.62 && cellHash < 20 ? 2 + bright : bright;

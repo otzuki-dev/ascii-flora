@@ -8,6 +8,7 @@ interface SiteLoaderProps {
   total: number;
   locale: Locale;
   isDark: boolean;
+  onRevealComplete?: () => void;
 }
 
 type LoaderTone = 'stem' | 'mint' | 'purple' | 'rose' | 'champagne';
@@ -181,6 +182,9 @@ const ATLAS_GLYPHS = [
 const SMALL_ATLAS_FONT = 48;
 const LARGE_ATLAS_FONT = 112;
 const GLYPH_SCALE_SWITCH = 26;
+const LOADER_REVEAL_SECONDS = 4.2;
+const LOADER_FINAL_HOLD_MS = 900;
+const LOADER_REDUCED_MIN_MS = 4200;
 
 const buildGlyphAtlas = (color: string, fontPx: number): GlyphAtlas => {
   const cell = Math.ceil(fontPx * 1.5);
@@ -496,7 +500,13 @@ const buildBladeSprite = (
   );
 };
 
-export const SiteLoader: React.FC<SiteLoaderProps> = ({ loaded, total, locale, isDark }) => {
+export const SiteLoader: React.FC<SiteLoaderProps> = ({
+  loaded,
+  total,
+  locale,
+  isDark,
+  onRevealComplete,
+}) => {
   const copy = UI_COPY[locale].loader;
   const safeTotal = Math.max(1, total);
   const safeLoaded = Math.max(0, Math.min(loaded, safeTotal));
@@ -509,6 +519,10 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({ loaded, total, locale, i
   const shownRef = useRef(0);
   const timeRef = useRef(0.6);
   const staticDrawRef = useRef<(() => void) | null>(null);
+  const onRevealCompleteRef = useRef(onRevealComplete);
+  const mountedAtRef = useRef<number>(
+    typeof performance !== 'undefined' ? performance.now() : 0
+  );
 
   const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return false;
@@ -525,11 +539,25 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({ loaded, total, locale, i
   }, []);
 
   useEffect(() => {
+    onRevealCompleteRef.current = onRevealComplete;
+  }, [onRevealComplete]);
+
+  useEffect(() => {
     targetRef.current = progress;
     if (reducedMotion) {
       shownRef.current = progress;
       staticDrawRef.current?.();
     }
+  }, [progress, reducedMotion]);
+
+  useEffect(() => {
+    if (!reducedMotion || progress < 1) return;
+    const elapsed = performance.now() - mountedAtRef.current;
+    const wait = Math.max(LOADER_FINAL_HOLD_MS, LOADER_REDUCED_MIN_MS - elapsed);
+    const timer = window.setTimeout(() => {
+      onRevealCompleteRef.current?.();
+    }, wait);
+    return () => window.clearTimeout(timer);
   }, [progress, reducedMotion]);
 
   useEffect(() => {
@@ -799,19 +827,33 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({ loaded, total, locale, i
       shownRef.current = targetRef.current;
       drawScene(0.8, true);
     } else {
+      let fullShownAt: number | null = null;
+      let completed = false;
       const tick = (now: number) => {
         if (disposed) return;
         rafId = requestAnimationFrame(tick);
-        const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
+        const rawDt = Math.max(0, (now - lastTs) / 1000);
+        const dt = Math.min(0.05, rawDt);
+        const revealDt = Math.min(0.25, rawDt);
         lastTs = now;
         if (document.hidden) return;
         timeRef.current += dt;
         const target = targetRef.current;
         const current = shownRef.current;
-        if (Math.abs(target - current) < 0.0005) {
+        if (current < target) {
+          // Grow no faster than the full reveal timeline, even when every asset is cached.
+          shownRef.current = Math.min(target, current + revealDt / LOADER_REVEAL_SECONDS);
+        } else if (Math.abs(target - current) < 0.0005) {
           shownRef.current = target;
+        }
+        if (shownRef.current >= 1 - 0.0005 && target >= 1) {
+          if (fullShownAt === null) fullShownAt = now;
+          if (!completed && now - fullShownAt >= LOADER_FINAL_HOLD_MS) {
+            completed = true;
+            onRevealCompleteRef.current?.();
+          }
         } else {
-          shownRef.current += (target - current) * (1 - Math.exp(-dt * 5.8));
+          fullShownAt = null;
         }
         drawScene(timeRef.current, false);
       };

@@ -88,7 +88,6 @@ function PortfolioApp() {
   const inkKeyRef = useRef(0);
   const inkTimerRef = useRef<number | null>(null);
   const themeTimerRef = useRef<number | null>(null);
-  const loaderTimerRef = useRef<number | null>(null);
 
   const copy = TRANSLATIONS[locale];
   const uiCopy = UI_COPY[locale];
@@ -220,30 +219,9 @@ function PortfolioApp() {
   }, [triggerInkWash]);
 
   useEffect(() => {
-    if (!loaderProgress || loaderProgress.total <= 0) return;
-    if (loaderProgress.loaded < loaderProgress.total) {
-      setLoaderVisible(true);
-      return;
-    }
-    // Let the completed meadow finish blooming before dismissal.
-    const delay = shouldReduceMotion() ? 0 : 720;
-    loaderTimerRef.current = window.setTimeout(() => {
-      loaderTimerRef.current = null;
-      setLoaderVisible(false);
-    }, delay);
-    return () => {
-      if (loaderTimerRef.current !== null) {
-        window.clearTimeout(loaderTimerRef.current);
-        loaderTimerRef.current = null;
-      }
-    };
-  }, [loaderProgress]);
-
-  useEffect(() => {
     return () => {
       if (inkTimerRef.current !== null) window.clearTimeout(inkTimerRef.current);
       if (themeTimerRef.current !== null) window.clearTimeout(themeTimerRef.current);
-      if (loaderTimerRef.current !== null) window.clearTimeout(loaderTimerRef.current);
     };
   }, []);
 
@@ -251,6 +229,10 @@ function PortfolioApp() {
     setLoaderProgress((prev) =>
       prev && prev.loaded === loaded && prev.total === total ? prev : { loaded, total }
     );
+  }, []);
+
+  const handleLoaderRevealComplete = useCallback(() => {
+    setLoaderVisible(false);
   }, []);
 
   const handlePortalNavigate = (direction: 'prev' | 'next') => {
@@ -824,6 +806,7 @@ function PortfolioApp() {
           total={loaderProgress.total}
           locale={locale}
           isDark={isDark}
+          onRevealComplete={handleLoaderRevealComplete}
         />
       )}
     </div>
