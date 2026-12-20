@@ -9,6 +9,7 @@ import {
 interface DitherAsciiStageProps {
   isDark: boolean;
   className?: string;
+  onLoadProgress?: (loaded: number, total: number) => void;
 }
 
 type StageSceneMode = 'upward-cosmos' | 'meadow' | 'floral';
@@ -60,11 +61,14 @@ const STAGE_SCENES: StageSceneConfig[] = [
   },
 ];
 
-// One discrete backdrop per section: cosmos only in hero, poppy meadow in slides/lab, atrium in works, floral bust in approach/contact.
+export const STAGE_SCENE_COUNT = STAGE_SCENES.length;
+
+// One discrete backdrop per section: cosmos only in hero, poppy meadow in slides/lab/notes, atrium in works, floral bust in approach/contact.
 const SECTION_SCENES: Array<{ id: string; scene: number }> = [
   { id: 'slides', scene: 1 },
   { id: 'lab', scene: 1 },
   { id: 'works', scene: 3 },
+  { id: 'notes', scene: 1 },
   { id: 'approach', scene: 2 },
   { id: 'contact', scene: 2 },
 ];
@@ -174,11 +178,14 @@ const smoothStippleGrid = (
 export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
   isDark,
   className = '',
+  onLoadProgress,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const onLoadProgressRef = useRef(onLoadProgress);
   const gridsRef = useRef<(LoadedPhotoGrid | null)[]>(STAGE_SCENES.map(() => null));
   const sizeRef = useRef<{ width: number; height: number }>({ width: 1280, height: 760 });
+  const sceneInitializedRef = useRef(false);
 
   const pointerRef = useRef<{
     x: number;
@@ -213,6 +220,10 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
   const needsRedrawRef = useRef<boolean>(false);
 
   useEffect(() => {
+    onLoadProgressRef.current = onLoadProgress;
+  }, [onLoadProgress]);
+
+  useEffect(() => {
     isDarkRef.current = isDark;
     atlasRef.current = null;
     needsRedrawRef.current = true;
@@ -220,10 +231,22 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
 
   useEffect(() => {
     let cancelled = false;
+    let settled = 0;
+    const total = STAGE_SCENES.length;
+    onLoadProgressRef.current?.(0, total);
+    const reportSettled = () => {
+      settled += 1;
+      onLoadProgressRef.current?.(settled, total);
+    };
 
     STAGE_SCENES.forEach((scene, index) => {
       const img = new Image();
       img.referrerPolicy = 'no-referrer';
+      img.onerror = () => {
+        if (cancelled) return;
+        needsRedrawRef.current = true;
+        reportSettled();
+      };
       img.onload = () => {
         if (cancelled) return;
         const inset = scene.cropInset ?? { left: 0, top: 0, right: 1, bottom: 1 };
@@ -238,7 +261,11 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
         off.width = sampleW;
         off.height = sampleH;
         const octx = off.getContext('2d');
-        if (!octx) return;
+        if (!octx) {
+          needsRedrawRef.current = true;
+          reportSettled();
+          return;
+        }
 
         octx.imageSmoothingEnabled = true;
         octx.imageSmoothingQuality = 'high';
@@ -314,6 +341,7 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
           mode: scene.mode,
         };
         needsRedrawRef.current = true;
+        reportSettled();
       };
       img.src = scene.src;
     });
@@ -342,7 +370,13 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
       if (nextScene !== activeSceneRef.current) {
         activeSceneRef.current = nextScene;
         needsRedrawRef.current = true;
+        if (sceneInitializedRef.current) {
+          window.dispatchEvent(
+            new CustomEvent('stage-scene-change', { detail: { scene: nextScene } })
+          );
+        }
       }
+      sceneInitializedRef.current = true;
 
       const heroActive = !heroEnded;
       if (heroActive !== heroActiveRef.current) {

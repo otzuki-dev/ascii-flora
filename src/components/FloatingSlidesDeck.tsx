@@ -345,7 +345,7 @@ export const FloatingSlidesDeck: React.FC<FloatingSlidesDeckProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenPortal(project)}
-                          className="btn-notched font-display-arch inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[42px] bg-[#54D1A3] hover:bg-[#42C595] dark:bg-[#70E8BD] dark:hover:bg-[#5ADDB0] text-[#071610] text-xs font-semibold tracking-[0.01em] transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C5AEFF]"
+                          className="btn-notched font-display-arch inline-flex items-center gap-1.5 px-4 py-2.5 min-h-11 bg-[#54D1A3] hover:bg-[#42C595] dark:bg-[#70E8BD] dark:hover:bg-[#5ADDB0] text-[#071610] text-xs font-semibold tracking-[0.01em] transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6746C4] dark:focus-visible:ring-[#C5AEFF]"
                         >
                           <span>{copy.openCase}</span>
                           <ArrowUpRight className="w-3.5 h-3.5" />
@@ -354,7 +354,7 @@ export const FloatingSlidesDeck: React.FC<FloatingSlidesDeckProps> = ({
                         <button
                           type="button"
                           onClick={() => focusSlideIndex(idx)}
-                          className="btn-notched font-display-arch px-4 py-2.5 min-h-[42px] border border-[#6746C4]/35 dark:border-[#C5AEFF]/35 bg-[#C5AEFF]/12 text-xs font-medium text-[#0E1A15] dark:text-[#ECF4EF] hover:border-[#6CE6BC] transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer"
+                          className="btn-notched font-display-arch px-4 py-2.5 min-h-11 border border-[#6746C4]/35 dark:border-[#C5AEFF]/35 bg-[#C5AEFF]/12 text-xs font-medium text-[#0E1A15] dark:text-[#ECF4EF] hover:border-[#6CE6BC] transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#6CE6BC]"
                         >
                           {copy.viewSlide}
                         </button>

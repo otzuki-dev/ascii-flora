@@ -13,6 +13,12 @@ import {
 import { motion, useScroll, useTransform } from 'motion/react';
 import { TranslationContent } from '../data/translations';
 import { DitherAlgorithm } from '../utils/imageDitherEngine';
+import {
+  LAB_URL_DEFAULTS,
+  LabUrlState,
+  parseLabSearchState,
+  serializeLabSearchState,
+} from '../utils/labUrlState';
 import { HellenicFloralMark, ZeroGravityCard } from './ArchitecturalFrame';
 import { DitherCanvasHandle, DitheredMediaCanvas } from './DitheredMediaCanvas';
 
@@ -30,11 +36,16 @@ export const DitherLabSection: React.FC<DitherLabSectionProps> = ({ isDark, copy
   const fileInputRef = useRef<HTMLInputElement>(null);
   const objectUrlRef = useRef<string | null>(null);
 
-  const [algorithm, setAlgorithm] = useState<DitherAlgorithm>('blue-noise');
-  const [contrast, setContrast] = useState<number>(1.18);
-  const [filterDisabled, setFilterDisabled] = useState<boolean>(false);
-  const [compareMode, setCompareMode] = useState<boolean>(false);
-  const [splitPercent, setSplitPercent] = useState<number>(50);
+  const [initialLabState] = useState<LabUrlState>(() =>
+    typeof window === 'undefined'
+      ? LAB_URL_DEFAULTS
+      : parseLabSearchState(window.location.search)
+  );
+  const [algorithm, setAlgorithm] = useState<DitherAlgorithm>(initialLabState.algorithm);
+  const [contrast, setContrast] = useState<number>(initialLabState.contrast);
+  const [filterDisabled, setFilterDisabled] = useState<boolean>(initialLabState.filterDisabled);
+  const [compareMode, setCompareMode] = useState<boolean>(initialLabState.compareMode);
+  const [splitPercent, setSplitPercent] = useState<number>(initialLabState.splitPercent);
   const [customPhoto, setCustomPhoto] = useState<{ url: string; name: string } | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [exportStatus, setExportStatus] = useState<
@@ -65,6 +76,19 @@ export const DitherLabSection: React.FC<DitherLabSectionProps> = ({ isDark, copy
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const search = serializeLabSearchState(
+      { algorithm, contrast, filterDisabled, compareMode, splitPercent },
+      window.location.search
+    );
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${window.location.pathname}${search}${window.location.hash}`
+    );
+  }, [algorithm, contrast, filterDisabled, compareMode, splitPercent]);
 
   const showStatusBrief = (status: 'png' | 'ascii-copied' | 'ascii-saved') => {
     setExportStatus(status);
@@ -260,7 +284,7 @@ export const DitherLabSection: React.FC<DitherLabSectionProps> = ({ isDark, copy
                           setFilterDisabled(false);
                         }}
                         aria-pressed={active}
-                        className={`btn-notched font-display-arch px-3.5 py-2 min-h-[36px] text-[11px] font-medium transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6CE6BC] ${
+                        className={`btn-notched font-display-arch px-3.5 py-2 min-h-11 text-[11px] font-medium transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#6CE6BC] ${
                           active
                             ? 'bg-[#54D1A3] dark:bg-[#6CE6BC] text-[#071610] font-semibold'
                             : 'border border-[#147D5B]/25 dark:border-[#6CE6BC]/25 bg-[#F4F7F5] dark:bg-[#070C0A] text-[#0E1A15]/78 dark:text-[#ECF4EF]/78 hover:border-[#6746C4] dark:hover:border-[#C5AEFF]'
@@ -285,7 +309,7 @@ export const DitherLabSection: React.FC<DitherLabSectionProps> = ({ isDark, copy
                       }}
                       aria-pressed={filterDisabled}
                       data-testid="lab-toggle-filter-off"
-                      className={`btn-notched font-display-arch inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] text-[11px] font-medium transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C5AEFF] ${
+                      className={`btn-notched font-display-arch inline-flex items-center gap-1.5 px-3 py-1.5 min-h-11 text-[11px] font-medium transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6746C4] dark:focus-visible:ring-[#C5AEFF] ${
                         filterDisabled
                           ? 'bg-[#C5AEFF] text-[#140B2E] font-semibold'
                           : 'border border-[#6746C4]/30 dark:border-[#C5AEFF]/30 bg-[#F4F7F5] dark:bg-[#070C0A] text-[#0E1A15]/78 dark:text-[#ECF4EF]/78 hover:border-[#6746C4] dark:hover:border-[#C5AEFF]'
@@ -306,7 +330,7 @@ export const DitherLabSection: React.FC<DitherLabSectionProps> = ({ isDark, copy
                       }}
                       aria-pressed={compareMode && !filterDisabled}
                       data-testid="lab-toggle-compare"
-                      className={`btn-notched font-display-arch inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] text-[11px] font-medium transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6CE6BC] ${
+                      className={`btn-notched font-display-arch inline-flex items-center gap-1.5 px-3 py-1.5 min-h-11 text-[11px] font-medium transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#6CE6BC] ${
                         compareMode && !filterDisabled
                           ? 'bg-[#C5AEFF] text-[#140B2E] font-semibold'
                           : 'border border-[#6746C4]/30 dark:border-[#C5AEFF]/30 bg-[#F4F7F5] dark:bg-[#070C0A] text-[#0E1A15]/78 dark:text-[#ECF4EF]/78 hover:border-[#147D5B] dark:hover:border-[#6CE6BC]'
@@ -333,7 +357,7 @@ export const DitherLabSection: React.FC<DitherLabSectionProps> = ({ isDark, copy
                       type="range"
                       min="0.9"
                       max="1.6"
-                      step="0.05"
+                      step="0.01"
                       value={contrast}
                       disabled={filterDisabled}
                       onChange={(e) => setContrast(parseFloat(e.target.value))}
@@ -537,7 +561,7 @@ export const DitherLabSection: React.FC<DitherLabSectionProps> = ({ isDark, copy
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       data-testid="lab-upload-button"
-                      className="btn-notched font-display-arch inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[36px] border border-[#6746C4]/40 dark:border-[#C5AEFF]/40 bg-[#C5AEFF]/14 hover:bg-[#C5AEFF]/24 text-[11px] font-semibold text-[#0E1A15] dark:text-[#ECF4EF] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C5AEFF]"
+                      className="btn-notched font-display-arch inline-flex items-center gap-1.5 px-3.5 py-2 min-h-11 border border-[#6746C4]/40 dark:border-[#C5AEFF]/40 bg-[#C5AEFF]/14 hover:bg-[#C5AEFF]/24 text-[11px] font-semibold text-[#0E1A15] dark:text-[#ECF4EF] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6746C4] dark:focus-visible:ring-[#C5AEFF]"
                     >
                       <Upload className="w-3.5 h-3.5 text-[#6746C4] dark:text-[#C5AEFF]" />
                       <span>
@@ -550,7 +574,7 @@ export const DitherLabSection: React.FC<DitherLabSectionProps> = ({ isDark, copy
                         type="button"
                         onClick={handleResetPhoto}
                         data-testid="lab-reset-button"
-                        className="btn-notched font-display-arch inline-flex items-center gap-1.5 px-3 py-2 min-h-[36px] border border-[#101915]/20 dark:border-[#ECF4EF]/20 bg-[#F4F7F5] dark:bg-[#070C0A] hover:border-[#6CE6BC] text-[11px] font-medium text-[#0E1A15]/80 dark:text-[#ECF4EF]/80 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        className="btn-notched font-display-arch inline-flex items-center gap-1.5 px-3 py-2 min-h-11 border border-[#101915]/20 dark:border-[#ECF4EF]/20 bg-[#F4F7F5] dark:bg-[#070C0A] hover:border-[#6CE6BC] text-[11px] font-medium text-[#0E1A15]/80 dark:text-[#ECF4EF]/80 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#6CE6BC]"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>{copy.controls.resetBtn}</span>
@@ -563,7 +587,7 @@ export const DitherLabSection: React.FC<DitherLabSectionProps> = ({ isDark, copy
                       type="button"
                       onClick={handleDownloadPng}
                       data-testid="lab-download-png"
-                      className="btn-notched font-display-arch inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[36px] bg-[#58D5A7] hover:bg-[#42C595] dark:bg-[#6CE6BC] dark:hover:bg-[#56DBB0] text-[#071610] text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C5AEFF]"
+                      className="btn-notched font-display-arch inline-flex items-center gap-1.5 px-3.5 py-2 min-h-11 bg-[#58D5A7] hover:bg-[#42C595] dark:bg-[#6CE6BC] dark:hover:bg-[#56DBB0] text-[#071610] text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6746C4] dark:focus-visible:ring-[#C5AEFF]"
                     >
                       {exportStatus === 'png' ? (
                         <>
@@ -582,7 +606,7 @@ export const DitherLabSection: React.FC<DitherLabSectionProps> = ({ isDark, copy
                       type="button"
                       onClick={handleCopyAscii}
                       data-testid="lab-copy-ascii"
-                      className="btn-notched font-display-arch inline-flex items-center gap-1.5 px-3 py-2 min-h-[36px] border border-[#147D5B]/35 dark:border-[#6CE6BC]/35 bg-[#F4F7F5] dark:bg-[#070C0A] hover:border-[#147D5B] dark:hover:border-[#6CE6BC] text-[11px] font-medium text-[#0E1A15] dark:text-[#ECF4EF] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="btn-notched font-display-arch inline-flex items-center gap-1.5 px-3 py-2 min-h-11 border border-[#147D5B]/35 dark:border-[#6CE6BC]/35 bg-[#F4F7F5] dark:bg-[#070C0A] hover:border-[#147D5B] dark:hover:border-[#6CE6BC] text-[11px] font-medium text-[#0E1A15] dark:text-[#ECF4EF] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#6CE6BC]"
                     >
                       {exportStatus === 'ascii-copied' ? (
                         <>
@@ -601,7 +625,7 @@ export const DitherLabSection: React.FC<DitherLabSectionProps> = ({ isDark, copy
                       type="button"
                       onClick={handleSaveAsciiTxt}
                       data-testid="lab-save-ascii"
-                      className="btn-notched font-display-arch inline-flex items-center gap-1.5 px-3 py-2 min-h-[36px] border border-[#6746C4]/35 dark:border-[#C5AEFF]/35 bg-[#F4F7F5] dark:bg-[#070C0A] hover:border-[#C5AEFF] text-[11px] font-medium text-[#0E1A15] dark:text-[#ECF4EF] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="btn-notched font-display-arch inline-flex items-center gap-1.5 px-3 py-2 min-h-11 border border-[#6746C4]/35 dark:border-[#C5AEFF]/35 bg-[#F4F7F5] dark:bg-[#070C0A] hover:border-[#6746C4] dark:hover:border-[#C5AEFF] text-[11px] font-medium text-[#0E1A15] dark:text-[#ECF4EF] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6746C4] dark:focus-visible:ring-[#C5AEFF]"
                     >
                       {exportStatus === 'ascii-saved' ? (
                         <>

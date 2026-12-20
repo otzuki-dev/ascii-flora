@@ -73,7 +73,7 @@ export const ProjectsBentoGrid: React.FC<ProjectsBentoGridProps> = ({
                   whileHover={{ y: -2 }}
                   whileTap={{ scale: 0.97 }}
                   onClick={() => setCategory(item.id)}
-                  className={`btn-notched font-display-arch px-4 py-2 min-h-[38px] text-[11px] font-medium transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C5AEFF] ${
+                  className={`btn-notched font-display-arch px-4 py-2 min-h-11 text-[11px] font-medium transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6746C4] dark:focus-visible:ring-[#C5AEFF] ${
                     active
                       ? 'bg-[#C5AEFF] text-[#140B2E] font-semibold'
                       : 'border border-[#6746C4]/25 dark:border-[#C5AEFF]/25 bg-[#FAFDFB]/90 dark:bg-[#0D1512]/90 text-[#0E1A15]/78 dark:text-[#ECF4EF]/78 hover:border-[#147D5B] dark:hover:border-[#6CE6BC]'
@@ -191,7 +191,7 @@ export const ProjectsBentoGrid: React.FC<ProjectsBentoGridProps> = ({
                       }`}
                     >
                       <div className="space-y-2.5">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#0E1A15]/62 dark:text-[#ECF4EF]/62">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#0E1A15]/68 dark:text-[#ECF4EF]/68">
                           <span className={`font-mono-code ${ctaColor}`}>
                             {project.index}
                           </span>
@@ -202,7 +202,7 @@ export const ProjectsBentoGrid: React.FC<ProjectsBentoGridProps> = ({
                           <span aria-hidden="true">·</span>
                           <span>{project.client}</span>
                           <span aria-hidden="true">·</span>
-                          <span className="font-mono-code text-[#0E1A15]/58 dark:text-[#ECF4EF]/58">
+                          <span className="font-mono-code text-[#0E1A15]/68 dark:text-[#ECF4EF]/68">
                             {project.year}
                           </span>
                         </div>

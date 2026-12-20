@@ -1,11 +1,15 @@
 import React, { useEffect, useState } from 'react';
+import { Search } from 'lucide-react';
 import { motion, useScroll } from 'motion/react';
 import { LOCALE_OPTIONS, TranslationContent } from '../data/translations';
+import { UiCopy } from '../data/uiCopy';
 import { Locale } from '../utils/portfolioLogic';
 import { CornerNodes, HellenicFloralMark } from './ArchitecturalFrame';
 
 interface NavbarProps {
   onOpenContact: () => void;
+  onOpenPalette: () => void;
+  paletteCopy: Pick<UiCopy['palette'], 'openAria' | 'openHint'>;
   copy: TranslationContent['nav'];
   locale: Locale;
   onChangeLocale: (next: Locale) => void;
@@ -14,6 +18,8 @@ interface NavbarProps {
 
 export const Navbar: React.FC<NavbarProps> = ({
   onOpenContact,
+  onOpenPalette,
+  paletteCopy,
   copy,
   locale,
   onChangeLocale,
@@ -28,12 +34,13 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'slides', num: 'I', label: copy.slides },
     { id: 'lab', num: 'II', label: copy.lab },
     { id: 'works', num: 'III', label: copy.works },
-    { id: 'approach', num: 'IV', label: copy.approach },
-    { id: 'contact', num: 'V', label: copy.contact },
+    { id: 'notes', num: 'IV', label: copy.notes },
+    { id: 'approach', num: 'V', label: copy.approach },
+    { id: 'contact', num: 'VI', label: copy.contact },
   ] as const;
 
   useEffect(() => {
-    const chapterIds = ['slides', 'lab', 'works', 'approach', 'contact'];
+    const chapterIds = ['slides', 'lab', 'works', 'notes', 'approach', 'contact'];
     const onScroll = () => {
       const y = window.scrollY;
       setScrolled(y > 36);
@@ -64,7 +71,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <>
       {/* Detached Floating Architectural Console Navbar */}
-      <div className="fixed top-3 md:top-5 inset-x-0 z-40 px-3 sm:px-4 md:px-8 pointer-events-none">
+      <div className="fixed top-3 md:top-5 inset-x-0 z-40 px-3 sm:px-4 md:px-3 lg:px-8 pointer-events-none">
         <motion.header
           initial={{ opacity: 0, y: -14 }}
           animate={{ opacity: 1, y: 0 }}
@@ -77,10 +84,10 @@ export const Navbar: React.FC<NavbarProps> = ({
         >
           <CornerNodes variant="mint-iris" />
 
-          <div className="px-3 sm:px-4 md:px-6 h-13 md:h-14 flex items-center justify-between gap-2 sm:gap-4 lg:gap-6">
+          <div className="px-3 sm:px-4 md:px-4 lg:px-6 h-13 md:h-14 flex items-center justify-between gap-2 sm:gap-3 lg:gap-6">
             <a
               href="#top"
-              className="inline-flex items-center gap-1.5 sm:gap-2 font-display-arch text-xs sm:text-sm md:text-base font-semibold tracking-[-0.025em] text-[#0E1A15] dark:text-[#ECF4EF] whitespace-nowrap shrink-0 hover:text-[#147D5B] dark:hover:text-[#6CE6BC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6CE6BC]"
+              className="inline-flex min-h-11 items-center gap-1.5 sm:gap-2 font-display-arch text-xs sm:text-sm md:text-base font-semibold tracking-[-0.025em] text-[#0E1A15] dark:text-[#ECF4EF] whitespace-nowrap shrink-0 hover:text-[#147D5B] dark:hover:text-[#6CE6BC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#6CE6BC]"
             >
               <HellenicFloralMark className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#6746C4] dark:text-[#C5AEFF] shrink-0" />
               <span>Arshak Akopian</span>
@@ -88,7 +95,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             <nav
               aria-label={copy.navAria}
-              className="hidden md:flex items-center gap-4 lg:gap-5 font-display-arch text-[11px] font-medium tracking-[0.02em] text-[#0E1A15]/78 dark:text-[#ECF4EF]/78"
+              className="hidden md:flex items-center gap-2 lg:gap-5 font-display-arch text-[10px] lg:text-[11px] font-medium tracking-[0.02em] text-[#0E1A15]/78 dark:text-[#ECF4EF]/78"
             >
               {navChapters.map((item) => {
                 const isActive = activeId === item.id;
@@ -96,7 +103,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <a
                     key={item.id}
                     href={`#${item.id}`}
-                    className={`relative py-1.5 whitespace-nowrap shrink-0 ${
+                    className={`relative inline-flex min-h-11 items-center py-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#6CE6BC] ${
                       isActive
                         ? 'text-[#0E1A15] dark:text-[#ECF4EF]'
                         : 'hover:text-[#0E1A15] dark:hover:text-[#ECF4EF]'
@@ -133,7 +140,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       data-testid={`navbar-locale-${opt.code}`}
                       aria-pressed={active}
                       aria-label={opt.nativeName}
-                      className={`btn-notched font-mono-code px-1.5 sm:px-2 py-1 min-h-[30px] text-[10px] sm:text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6CE6BC] ${
+                      className={`btn-notched font-mono-code px-1.5 sm:px-2 min-h-11 text-[10px] sm:text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#6CE6BC] ${
                         active
                           ? 'bg-[#58D5A7] dark:bg-[#6CE6BC] text-[#071610]'
                           : 'text-[#0E1A15]/72 dark:text-[#ECF4EF]/72 hover:text-[#0E1A15] dark:hover:text-[#ECF4EF]'
@@ -145,12 +152,24 @@ export const Navbar: React.FC<NavbarProps> = ({
                 })}
               </div>
 
+              <button
+                type="button"
+                onClick={onOpenPalette}
+                aria-label={paletteCopy.openAria}
+                title={`${paletteCopy.openHint} (Ctrl/⌘ + K)`}
+                data-testid="open-command-palette"
+                className="btn-notched inline-flex min-h-11 min-w-9 sm:min-w-11 items-center justify-center gap-1.5 border border-[#101915]/18 dark:border-[#ECF4EF]/18 bg-[#FAFDFB] dark:bg-[#0D1512] px-2 sm:px-3 font-mono-code text-[10px] font-medium text-[#0E1A15]/78 dark:text-[#ECF4EF]/78 hover:border-[#147D5B] dark:hover:border-[#6CE6BC] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#6CE6BC]"
+              >
+                <Search aria-hidden="true" className="w-3.5 h-3.5 text-[#147D5B] dark:text-[#6CE6BC]" />
+                <span className="hidden xl:inline">Ctrl K</span>
+              </button>
+
               <motion.button
                 type="button"
                 whileHover={{ y: -2 }}
                 whileTap={{ scale: 0.97 }}
                 onClick={onOpenContact}
-                className="btn-notched font-display-arch px-2.5 sm:px-4 md:px-5 py-1.5 sm:py-2 min-h-[34px] sm:min-h-[38px] text-[10px] sm:text-[11px] font-semibold tracking-[-0.01em] text-[#140B2E] bg-[#C5AEFF] hover:bg-[#B294FF] transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6CE6BC]"
+                className="btn-notched font-display-arch px-2.5 sm:px-4 md:px-5 py-1.5 sm:py-2 min-h-11 text-[10px] sm:text-[11px] font-semibold tracking-[-0.01em] text-[#140B2E] bg-[#C5AEFF] hover:bg-[#B294FF] transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#6CE6BC]"
               >
                 {copy.sayHello}
               </motion.button>
@@ -208,7 +227,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         ? idx % 2 === 0
                           ? 'text-[#147D5B] dark:text-[#6CE6BC] font-bold'
                           : 'text-[#6746C4] dark:text-[#C5AEFF] font-bold'
-                        : 'text-[#0E1A15]/48 dark:text-[#ECF4EF]/48 group-hover/item:text-[#0E1A15] dark:group-hover/item:text-[#ECF4EF]'
+                        : 'text-[#0E1A15]/64 dark:text-[#ECF4EF]/64 group-hover/item:text-[#0E1A15] dark:group-hover/item:text-[#ECF4EF]'
                     }`}
                   >
                     {ch.num}

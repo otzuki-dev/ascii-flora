@@ -138,7 +138,7 @@ export const ApproachAndContact: React.FC<ApproachAndContactProps> = ({
                       type="button"
                       onClick={() => setOpenFaq(isOpen ? -1 : idx)}
                       aria-expanded={isOpen}
-                      className="w-full py-5 pr-2 flex items-center justify-between gap-6 text-left cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6CE6BC]"
+                      className="w-full py-5 pr-2 flex items-center justify-between gap-6 text-left cursor-pointer group rounded-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#6CE6BC]"
                     >
                       <span
                         className={`font-serif-editorial text-sm md:text-[1.06rem] font-semibold tracking-[-0.015em] transition-all duration-200 group-hover:translate-x-1.5 ${
@@ -153,7 +153,7 @@ export const ApproachAndContact: React.FC<ApproachAndContactProps> = ({
                         className={`btn-notched shrink-0 inline-flex items-center justify-center w-8 h-8 border border-[#101915]/15 dark:border-[#ECF4EF]/15 transition-transform duration-300 ${
                           isOpen
                             ? 'rotate-45 text-[#147D5B] dark:text-[#6CE6BC] border-[#6CE6BC]/60'
-                            : 'text-[#0E1A15]/55 dark:text-[#ECF4EF]/55 group-hover:text-[#6746C4] dark:group-hover:text-[#C5AEFF]'
+                            : 'text-[#0E1A15]/68 dark:text-[#ECF4EF]/68 group-hover:text-[#6746C4] dark:group-hover:text-[#C5AEFF]'
                         }`}
                       >
                         <Plus className="w-4 h-4" />
@@ -326,7 +326,7 @@ export const ApproachAndContact: React.FC<ApproachAndContactProps> = ({
                   <button
                     type="button"
                     onClick={handleCopyEmail}
-                    className="btn-notched inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[36px] border border-[#6746C4]/35 dark:border-[#C5AEFF]/35 bg-[#FAFDFB] dark:bg-[#0D1512] text-xs font-medium text-[#0E1A15] dark:text-[#ECF4EF] hover:border-[#147D5B] dark:hover:border-[#6CE6BC] transition-colors cursor-pointer"
+                    className="btn-notched inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-11 border border-[#6746C4]/35 dark:border-[#C5AEFF]/35 bg-[#FAFDFB] dark:bg-[#0D1512] text-xs font-medium text-[#0E1A15] dark:text-[#ECF4EF] hover:border-[#147D5B] dark:hover:border-[#6CE6BC] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#6CE6BC]"
                   >
                     {copiedEmail ? (
                       <>
@@ -387,7 +387,7 @@ export const ApproachAndContact: React.FC<ApproachAndContactProps> = ({
                             setEmail('');
                             setMessage('');
                           }}
-                          className="btn-notched px-5 py-2.5 min-h-[40px] border border-[#101915]/20 dark:border-[#ECF4EF]/20 text-xs font-medium hover:border-[#6CE6BC] transition-colors cursor-pointer"
+                          className="btn-notched px-5 py-2.5 min-h-11 border border-[#101915]/20 dark:border-[#ECF4EF]/20 text-xs font-medium hover:border-[#6CE6BC] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#6CE6BC]"
                         >
                           {contactCopy.form.sendAnother}
                         </button>

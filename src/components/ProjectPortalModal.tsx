@@ -130,7 +130,7 @@ export const ProjectPortalModal: React.FC<ProjectPortalModalProps> = ({
                     role="tab"
                     aria-selected={active}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`btn-notched font-display-arch px-4 py-2 min-h-[38px] text-xs font-semibold tracking-[-0.01em] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#72EAB8] ${
+                    className={`btn-notched font-display-arch px-4 py-2 min-h-11 text-xs font-semibold tracking-[-0.01em] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#72EAB8] ${
                       active
                         ? 'bg-[#54D1A3] dark:bg-[#70E8BD] text-[#071610]'
                         : 'border border-[#101915]/18 dark:border-[#ECF4EF]/18 bg-[#FAFDFB] dark:bg-[#0D1512] text-[#0E1A15]/75 dark:text-[#ECF4EF]/75 hover:border-[#C5AEFF]'
@@ -266,7 +266,7 @@ export const ProjectPortalModal: React.FC<ProjectPortalModalProps> = ({
                 <div className="grid grid-cols-1 md:grid-cols-3 border border-[#101915]/20 dark:border-[#ECF4EF]/20 divide-y md:divide-y-0 md:divide-x divide-[#101915]/20 dark:divide-[#ECF4EF]/20 bg-[#FAFDFB]/85 dark:bg-[#0D1512]/85">
                   {project.metrics.map((metric) => (
                     <div key={metric.label} className="p-4">
-                      <p className="text-xs text-[#0E1A15]/62 dark:text-[#ECF4EF]/62 mb-1">
+                      <p className="text-xs text-[#0E1A15]/68 dark:text-[#ECF4EF]/68 mb-1">
                         {metric.label}
                       </p>
                       <p className="font-display-arch text-2xl font-bold tracking-tight text-[#0E1A15] dark:text-[#ECF4EF]">
@@ -303,7 +303,7 @@ export const ProjectPortalModal: React.FC<ProjectPortalModalProps> = ({
                 </div>
 
                 <div className="md:col-span-2 pt-4 border-t border-[#101915]/15 dark:border-[#ECF4EF]/15 flex flex-wrap items-center justify-between gap-4">
-                  <span className="text-xs font-medium text-[#0E1A15]/62 dark:text-[#ECF4EF]/62">
+                  <span className="text-xs font-medium text-[#0E1A15]/68 dark:text-[#ECF4EF]/68">
                     {copy.toolsStack}
                   </span>
                   <p className="font-mono-code text-xs text-[#6746C4] dark:text-[#C5AEFF]">
@@ -319,7 +319,7 @@ export const ProjectPortalModal: React.FC<ProjectPortalModalProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('prev')}
-              className="btn-notched font-display-arch inline-flex items-center gap-2 px-4 py-2 min-h-[40px] border border-[#101915]/20 dark:border-[#ECF4EF]/20 text-xs font-semibold tracking-[-0.01em] text-[#0E1A15] dark:text-[#ECF4EF] hover:border-[#72EAB8] transition-colors duration-150 cursor-pointer"
+              className="btn-notched font-display-arch inline-flex items-center gap-2 px-4 py-2 min-h-11 border border-[#101915]/20 dark:border-[#ECF4EF]/20 text-xs font-semibold tracking-[-0.01em] text-[#0E1A15] dark:text-[#ECF4EF] hover:border-[#147D5B] dark:hover:border-[#72EAB8] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#72EAB8]"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>{copy.prevCase}</span>
@@ -328,7 +328,7 @@ export const ProjectPortalModal: React.FC<ProjectPortalModalProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('next')}
-              className="btn-notched font-display-arch inline-flex items-center gap-2 px-4 py-2 min-h-[40px] border border-[#101915]/20 dark:border-[#ECF4EF]/20 text-xs font-semibold tracking-[-0.01em] text-[#0E1A15] dark:text-[#ECF4EF] hover:border-[#C5AEFF] transition-colors duration-150 cursor-pointer"
+              className="btn-notched font-display-arch inline-flex items-center gap-2 px-4 py-2 min-h-11 border border-[#101915]/20 dark:border-[#ECF4EF]/20 text-xs font-semibold tracking-[-0.01em] text-[#0E1A15] dark:text-[#ECF4EF] hover:border-[#6746C4] dark:hover:border-[#C5AEFF] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#C5AEFF]"
             >
               <span>{copy.nextCase}</span>
               <ArrowRight className="w-3.5 h-3.5" />

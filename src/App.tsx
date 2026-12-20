@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowDownRight, ArrowUpRight, Moon, Sun } from 'lucide-react';
 import { motion, useScroll, useTransform } from 'motion/react';
 import { ApproachAndContact } from './components/ApproachAndContact';
+import { CommandPalette } from './components/CommandPalette';
 import {
   BotanicalDivider,
   CornerNodes,
@@ -9,18 +10,43 @@ import {
   OliveLaurelMark,
   ZeroGravityCard,
 } from './components/ArchitecturalFrame';
-import { DitherAsciiStage } from './components/DitherAsciiStage';
+import { DitherAsciiStage, STAGE_SCENE_COUNT } from './components/DitherAsciiStage';
 import { DitheredMediaCanvas } from './components/DitheredMediaCanvas';
 import { DitherLabSection } from './components/DitherLabSection';
 import { FloatingSlidesDeck } from './components/FloatingSlidesDeck';
 import { Navbar } from './components/Navbar';
-import { ProjectPortalModal } from './components/ProjectPortalModal';
+import { NotFoundPage } from './components/NotFoundPage';
+import { NotesSection } from './components/NotesSection';
 import { ProjectsBentoGrid } from './components/ProjectsBentoGrid';
+import { SiteLoader } from './components/SiteLoader';
+import { NOTES_COPY } from './data/notes';
 import { LOCALE_OPTIONS, TRANSLATIONS } from './data/translations';
+import { UI_COPY } from './data/uiCopy';
 import { sampleBlueNoiseThreshold } from './utils/imageDitherEngine';
 import { Locale, normalizeLocale, wrapSlideIndex } from './utils/portfolioLogic';
 
+const LazyProjectPortalModal = lazy(() =>
+  import('./components/ProjectPortalModal').then((module) => ({
+    default: module.ProjectPortalModal,
+  }))
+);
+
+const shouldReduceMotion = () =>
+  typeof window !== 'undefined' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function isNotFoundRoute() {
+  if (typeof window === 'undefined') return false;
+  const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
+  const isRoot = pathname === '/' || pathname === '/index.html';
+  return !isRoot || new URLSearchParams(window.location.search).get('notfound') === '1';
+}
+
 export default function App() {
+  return isNotFoundRoute() ? <NotFoundPage /> : <PortfolioApp />;
+}
+
+function PortfolioApp() {
   const heroRef = useRef<HTMLElement>(null);
   const { scrollYProgress: heroScroll } = useScroll({
     target: heroRef,
@@ -49,8 +75,23 @@ export default function App() {
   });
 
   const [activePortalId, setActivePortalId] = useState<string | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState<boolean>(false);
+  const [loaderProgress, setLoaderProgress] = useState<{
+    loaded: number;
+    total: number;
+  }>({ loaded: 0, total: STAGE_SCENE_COUNT });
+  const [loaderVisible, setLoaderVisible] = useState<boolean>(true);
+  const [inkWash, setInkWash] = useState<{ key: number; kind: 'theme' | 'scene' } | null>(
+    null
+  );
+  const isDarkRef = useRef(isDark);
+  const inkKeyRef = useRef(0);
+  const inkTimerRef = useRef<number | null>(null);
+  const themeTimerRef = useRef<number | null>(null);
+  const loaderTimerRef = useRef<number | null>(null);
 
   const copy = TRANSLATIONS[locale];
+  const uiCopy = UI_COPY[locale];
   const activePortal = useMemo(
     () =>
       activePortalId
@@ -97,18 +138,45 @@ export default function App() {
     return c.toDataURL('image/png');
   }, []);
 
-  const toggleTheme = useCallback(() => {
-    setIsDark((prev) => {
-      const next = !prev;
-      document.documentElement.classList.toggle('dark', next);
-      try {
-        localStorage.setItem('portfolio-theme', next ? 'dark' : 'light');
-      } catch {
-        // Ignore storage errors in restricted environments
-      }
-      return next;
-    });
+  useEffect(() => {
+    isDarkRef.current = isDark;
+  }, [isDark]);
+
+  const triggerInkWash = useCallback((kind: 'theme' | 'scene') => {
+    if (shouldReduceMotion()) return;
+    inkKeyRef.current += 1;
+    setInkWash({ key: inkKeyRef.current, kind });
+    if (inkTimerRef.current !== null) window.clearTimeout(inkTimerRef.current);
+    inkTimerRef.current = window.setTimeout(
+      () => setInkWash(null),
+      kind === 'theme' ? 520 : 430
+    );
   }, []);
+
+  const applyTheme = useCallback((next: boolean) => {
+    isDarkRef.current = next;
+    setIsDark(next);
+    document.documentElement.classList.toggle('dark', next);
+    try {
+      localStorage.setItem('portfolio-theme', next ? 'dark' : 'light');
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    const next = !isDarkRef.current;
+    if (shouldReduceMotion()) {
+      applyTheme(next);
+      return;
+    }
+    triggerInkWash('theme');
+    if (themeTimerRef.current !== null) window.clearTimeout(themeTimerRef.current);
+    themeTimerRef.current = window.setTimeout(() => {
+      themeTimerRef.current = null;
+      applyTheme(next);
+    }, 140);
+  }, [applyTheme, triggerInkWash]);
 
   useEffect(() => {
     const handleGlobalShortcut = (e: KeyboardEvent) => {
@@ -118,14 +186,71 @@ export default function App() {
         target?.tagName === 'TEXTAREA' ||
         target?.tagName === 'SELECT';
 
-      if (!isTyping && !activePortal && e.key.toLowerCase() === 't') {
+      if (
+        !isTyping &&
+        !activePortal &&
+        !paletteOpen &&
+        e.key.toLowerCase() === 't'
+      ) {
         toggleTheme();
       }
     };
 
     window.addEventListener('keydown', handleGlobalShortcut);
     return () => window.removeEventListener('keydown', handleGlobalShortcut);
-  }, [activePortal, toggleTheme]);
+  }, [activePortal, paletteOpen, toggleTheme]);
+
+  useEffect(() => {
+    const handlePaletteShortcut = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        if (activePortal) return;
+        e.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    };
+
+    window.addEventListener('keydown', handlePaletteShortcut);
+    return () => window.removeEventListener('keydown', handlePaletteShortcut);
+  }, [activePortal]);
+
+  useEffect(() => {
+    const handleSceneChange = () => triggerInkWash('scene');
+    window.addEventListener('stage-scene-change', handleSceneChange);
+    return () => window.removeEventListener('stage-scene-change', handleSceneChange);
+  }, [triggerInkWash]);
+
+  useEffect(() => {
+    if (!loaderProgress || loaderProgress.total <= 0) return;
+    if (loaderProgress.loaded < loaderProgress.total) {
+      setLoaderVisible(true);
+      return;
+    }
+    const delay = shouldReduceMotion() ? 0 : 280;
+    loaderTimerRef.current = window.setTimeout(() => {
+      loaderTimerRef.current = null;
+      setLoaderVisible(false);
+    }, delay);
+    return () => {
+      if (loaderTimerRef.current !== null) {
+        window.clearTimeout(loaderTimerRef.current);
+        loaderTimerRef.current = null;
+      }
+    };
+  }, [loaderProgress]);
+
+  useEffect(() => {
+    return () => {
+      if (inkTimerRef.current !== null) window.clearTimeout(inkTimerRef.current);
+      if (themeTimerRef.current !== null) window.clearTimeout(themeTimerRef.current);
+      if (loaderTimerRef.current !== null) window.clearTimeout(loaderTimerRef.current);
+    };
+  }, []);
+
+  const handleAtlasProgress = useCallback((loaded: number, total: number) => {
+    setLoaderProgress((prev) =>
+      prev && prev.loaded === loaded && prev.total === total ? prev : { loaded, total }
+    );
+  }, []);
 
   const handlePortalNavigate = (direction: 'prev' | 'next') => {
     if (!activePortal) return;
@@ -137,17 +262,39 @@ export default function App() {
   };
 
   const scrollToSection = (id: string) => {
+    if (id === 'top') {
+      window.scrollTo({ top: 0, behavior: shouldReduceMotion() ? 'auto' : 'smooth' });
+      return;
+    }
     const el = document.getElementById(id);
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
+      el.scrollIntoView({ behavior: shouldReduceMotion() ? 'auto' : 'smooth' });
     }
+  };
+
+  const handlePaletteNavigate = (id: string) => {
+    setPaletteOpen(false);
+    scrollToSection(id);
+  };
+
+  const handlePaletteOpenCase = (id: string) => {
+    setPaletteOpen(false);
+    setActivePortalId(id);
   };
 
   return (
     <div
       id="top"
+      aria-busy={loaderVisible}
       className="relative min-h-screen bg-[#F4F7F5] text-[#0E1A15] dark:bg-[#070C0A] dark:text-[#ECF4EF] overflow-x-clip"
     >
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:inline-flex focus:min-h-11 focus:items-center focus:bg-[#58D5A7] focus:px-4 focus:font-display-arch focus:text-sm focus:font-semibold focus:text-[#071610] focus:outline-none focus:ring-2 focus:ring-[#6746C4]"
+      >
+        {uiCopy.skipToContent}
+      </a>
+
       {/* Floating Pastel Zelyonka & Iris Gradient Orbs */}
       <div
         aria-hidden="true"
@@ -161,6 +308,7 @@ export default function App() {
       {/* Full-Viewport Living Wildflower Meadow ASCII Backdrop (Interactive on Cursor Move) */}
       <DitherAsciiStage
         isDark={isDark}
+        onLoadProgress={handleAtlasProgress}
         className="fixed inset-0 z-[1] opacity-100"
       />
 
@@ -180,13 +328,15 @@ export default function App() {
       <div className="relative z-10">
         <Navbar
           onOpenContact={() => scrollToSection('contact')}
+          onOpenPalette={() => setPaletteOpen(true)}
+          paletteCopy={uiCopy.palette}
           copy={copy.nav}
           locale={locale}
           onChangeLocale={setLocale}
           localeAria={copy.hero.localeAria}
         />
 
-        <main>
+        <main id="main-content" tabIndex={-1} className="outline-none">
           {/* Hero over Living Flower-Field ASCII Canvas */}
           <section
             ref={heroRef}
@@ -229,7 +379,7 @@ export default function App() {
                     aria-label={
                       isDark ? copy.hero.switchToLight : copy.hero.switchToDark
                     }
-                    className="btn-notched inline-flex items-center gap-2 px-3.5 py-1.5 min-h-[36px] border border-[#6746C4]/32 dark:border-[#C5AEFF]/32 bg-[#FAFDFB]/78 dark:bg-[#0D1512]/72 backdrop-blur-[3px] text-xs font-medium text-[#0E1A15] dark:text-[#ECF4EF] hover:border-[#6746C4] dark:hover:border-[#C5AEFF] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C5AEFF]"
+                    className="btn-notched inline-flex items-center gap-2 px-3.5 py-1.5 min-h-11 border border-[#6746C4]/32 dark:border-[#C5AEFF]/32 bg-[#FAFDFB]/78 dark:bg-[#0D1512]/72 backdrop-blur-[3px] text-xs font-medium text-[#0E1A15] dark:text-[#ECF4EF] hover:border-[#6746C4] dark:hover:border-[#C5AEFF] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C5AEFF]"
                   >
                     {isDark ? (
                       <>
@@ -307,7 +457,7 @@ export default function App() {
                           whileHover={{ y: -2 }}
                           whileTap={{ scale: 0.98 }}
                           onClick={() => scrollToSection('works')}
-                          className="btn-notched font-display-arch inline-flex items-center gap-2 px-5 sm:px-6 py-2.5 min-h-[42px] bg-[#58D5A7] hover:bg-[#42C595] dark:bg-[#6CE6BC] dark:hover:bg-[#56DBB0] text-[#071610] text-xs font-semibold tracking-[-0.01em] transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C5AEFF]"
+                          className="btn-notched font-display-arch inline-flex items-center gap-2 px-5 sm:px-6 py-2.5 min-h-11 bg-[#58D5A7] hover:bg-[#42C595] dark:bg-[#6CE6BC] dark:hover:bg-[#56DBB0] text-[#071610] text-xs font-semibold tracking-[-0.01em] transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C5AEFF]"
                         >
                           <span>{copy.hero.exploreCases}</span>
                           <ArrowDownRight className="w-4 h-4" />
@@ -318,7 +468,7 @@ export default function App() {
                           whileHover={{ y: -2 }}
                           whileTap={{ scale: 0.98 }}
                           onClick={() => setActivePortalId(copy.projects[0].id)}
-                          className="btn-notched font-display-arch inline-flex items-center gap-2 px-5 py-2.5 min-h-[42px] bg-[#C5AEFF] hover:bg-[#B294FF] text-[#140B2E] text-xs font-semibold tracking-[-0.01em] transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6CE6BC]"
+                          className="btn-notched font-display-arch inline-flex items-center gap-2 px-5 py-2.5 min-h-11 bg-[#C5AEFF] hover:bg-[#B294FF] text-[#140B2E] text-xs font-semibold tracking-[-0.01em] transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6CE6BC]"
                         >
                           <span>{copy.hero.caseStudyBtn}</span>
                           <ArrowUpRight className="w-4 h-4 text-[#140B2E]" />
@@ -328,7 +478,7 @@ export default function App() {
                           type="button"
                           onClick={() => scrollToSection('slides')}
                           aria-label={copy.hero.scrollAria}
-                          className="group/scroll ml-auto hidden sm:inline-flex items-center gap-1.5 text-xs font-mono-code text-[#0E1A15]/75 dark:text-[#ECF4EF]/75 hover:text-[#147D5B] dark:hover:text-[#6CE6BC] transition-colors cursor-pointer"
+                          className="group/scroll ml-auto hidden sm:inline-flex min-h-11 items-center gap-1.5 text-xs font-mono-code text-[#0E1A15]/75 dark:text-[#ECF4EF]/75 hover:text-[#147D5B] dark:hover:text-[#6CE6BC] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#6CE6BC]"
                         >
                           <span>{copy.hero.scrollLabel}</span>
                           <ArrowDown className="w-3.5 h-3.5 transition-transform duration-200 group-hover/scroll:translate-y-0.5" />
@@ -533,6 +683,8 @@ export default function App() {
               copy={copy.worksSection}
             />
 
+            <NotesSection copy={NOTES_COPY[locale]} />
+
             <ApproachAndContact
               isDark={isDark}
               approachCopy={copy.approachSection}
@@ -564,25 +716,31 @@ export default function App() {
               <div className="flex flex-wrap items-center gap-4 sm:gap-5">
                 <a
                   href="#slides"
-                  className="hover:text-[#147D5B] dark:hover:text-[#6CE6BC] transition-colors"
+                  className="inline-flex min-h-11 items-center hover:text-[#147D5B] dark:hover:text-[#6CE6BC] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#6CE6BC]"
                 >
                   {copy.footer.showcase}
                 </a>
                 <a
                   href="#lab"
-                  className="hover:text-[#6746C4] dark:hover:text-[#C5AEFF] transition-colors"
+                  className="inline-flex min-h-11 items-center hover:text-[#6746C4] dark:hover:text-[#C5AEFF] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#6CE6BC]"
                 >
                   {copy.footer.visualLab}
                 </a>
                 <a
                   href="#works"
-                  className="hover:text-[#147D5B] dark:hover:text-[#6CE6BC] transition-colors"
+                  className="inline-flex min-h-11 items-center hover:text-[#147D5B] dark:hover:text-[#6CE6BC] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#6CE6BC]"
                 >
                   {copy.footer.work}
                 </a>
                 <a
+                  href="#notes"
+                  className="inline-flex min-h-11 items-center hover:text-[#6746C4] dark:hover:text-[#C5AEFF] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#6CE6BC]"
+                >
+                  {copy.nav.notes}
+                </a>
+                <a
                   href="#approach"
-                  className="hover:text-[#6746C4] dark:hover:text-[#C5AEFF] transition-colors"
+                  className="inline-flex min-h-11 items-center hover:text-[#6746C4] dark:hover:text-[#C5AEFF] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#6CE6BC]"
                 >
                   {copy.footer.about}
                 </a>
@@ -596,8 +754,10 @@ export default function App() {
                     <button
                       key={opt.code}
                       type="button"
+                      aria-pressed={locale === opt.code}
+                      aria-label={opt.nativeName}
                       onClick={() => setLocale(opt.code)}
-                      className={`font-mono-code px-2 py-1 text-[10px] font-semibold cursor-pointer transition-colors ${
+                      className={`font-mono-code px-2 min-h-11 min-w-9 text-[10px] font-semibold cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#6CE6BC] ${
                         locale === opt.code
                           ? 'bg-[#6CE6BC] text-[#071610]'
                           : 'text-[#0E1A15]/68 dark:text-[#ECF4EF]/68 hover:text-[#0E1A15] dark:hover:text-[#ECF4EF]'
@@ -611,7 +771,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={toggleTheme}
-                  className="btn-notched px-3.5 py-1.5 border border-[#101915]/18 dark:border-[#ECF4EF]/18 hover:border-[#6CE6BC] transition-colors cursor-pointer"
+                  className="btn-notched inline-flex min-h-11 items-center px-3.5 py-1.5 border border-[#101915]/18 dark:border-[#ECF4EF]/18 hover:border-[#6CE6BC] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#6CE6BC]"
                 >
                   {isDark ? copy.hero.lightLabel : copy.hero.darkLabel}
                 </button>
@@ -621,14 +781,48 @@ export default function App() {
         </footer>
       </div>
 
-      {/* Case Study Modal */}
-      <ProjectPortalModal
-        project={activePortal}
+      {inkWash && (
+        <div
+          key={inkWash.key}
+          aria-hidden="true"
+          data-testid={`ink-wash-${inkWash.kind}`}
+          className={`ink-wash ink-wash-${inkWash.kind} pointer-events-none fixed inset-0 z-[80]`}
+        />
+      )}
+
+      <CommandPalette
+        open={paletteOpen}
         isDark={isDark}
-        onClose={() => setActivePortalId(null)}
-        onNavigate={handlePortalNavigate}
-        copy={copy.modal}
+        locale={locale}
+        navCopy={copy.nav}
+        projects={copy.projects}
+        copy={uiCopy.palette}
+        onClose={() => setPaletteOpen(false)}
+        onNavigateSection={handlePaletteNavigate}
+        onOpenCase={handlePaletteOpenCase}
+        onToggleTheme={toggleTheme}
+        onChangeLocale={setLocale}
       />
+
+      {activePortal && (
+        <Suspense fallback={null}>
+          <LazyProjectPortalModal
+            project={activePortal}
+            isDark={isDark}
+            onClose={() => setActivePortalId(null)}
+            onNavigate={handlePortalNavigate}
+            copy={copy.modal}
+          />
+        </Suspense>
+      )}
+
+      {loaderVisible && loaderProgress && (
+        <SiteLoader
+          loaded={loaderProgress.loaded}
+          total={loaderProgress.total}
+          locale={locale}
+        />
+      )}
     </div>
   );
 }

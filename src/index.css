@@ -30,6 +30,11 @@
     scroll-behavior: smooth;
   }
 
+  :where(a, button, summary, input, textarea, select):focus-visible {
+    outline: 2px solid var(--zelyonka-ink);
+    outline-offset: 2px;
+  }
+
   .dark body {
     letter-spacing: 0.008em;
   }
@@ -178,4 +183,77 @@
 .animate-retro-float {
   animation: retro-float 5.8s cubic-bezier(0.37, 0, 0.63, 1) infinite;
   will-change: transform;
+}
+
+/* Expandable Devlog Notes */
+.note-card[open] .note-chevron {
+  transform: rotate(180deg);
+}
+
+/* Ink wash veil between theme and scene changes */
+.ink-wash {
+  background-color: rgba(244, 247, 245, 0.28);
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(197, 174, 255, 0.38), transparent 62%),
+    repeating-linear-gradient(135deg, rgba(20, 125, 91, 0.24) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(45deg, rgba(103, 70, 196, 0.2) 0 1px, transparent 1px 9px);
+  animation: ink-wash-veil 520ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.dark .ink-wash {
+  background-color: rgba(7, 12, 10, 0.34);
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(108, 230, 188, 0.24), transparent 62%),
+    repeating-linear-gradient(135deg, rgba(108, 230, 188, 0.18) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(45deg, rgba(197, 174, 255, 0.18) 0 1px, transparent 1px 9px);
+}
+
+.ink-wash-scene {
+  animation-duration: 430ms;
+}
+
+@keyframes ink-wash-veil {
+  0% {
+    opacity: 0;
+    clip-path: circle(0% at 50% 50%);
+  }
+  28% {
+    opacity: 0.92;
+    clip-path: circle(120% at 50% 50%);
+  }
+  55% {
+    opacity: 0.92;
+    clip-path: circle(120% at 50% 50%);
+  }
+  100% {
+    opacity: 0;
+    clip-path: circle(120% at 50% 50%);
+  }
+}
+
+.loader-glyphs {
+  animation: loader-glyph-shift 1.3s ease-in-out infinite;
+}
+
+@keyframes loader-glyph-shift {
+  0%, 100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .ink-wash {
+    display: none;
+  }
+
+  .loader-glyphs {
+    animation: none;
+  }
 }

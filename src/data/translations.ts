@@ -13,6 +13,7 @@ export interface TranslationContent {
     slides: string;
     lab: string;
     works: string;
+    notes: string;
     approach: string;
     contact: string;
     sayHello: string;
@@ -180,6 +181,7 @@ export const TRANSLATIONS: Record<Locale, TranslationContent> = {
       slides: 'Showcase',
       lab: 'Visual Lab',
       works: 'Work',
+      notes: 'Notes',
       approach: 'About',
       contact: 'Contact',
       sayHello: 'Say Hello',
@@ -635,6 +637,7 @@ export const TRANSLATIONS: Record<Locale, TranslationContent> = {
       slides: 'Вітрина',
       lab: 'Лабораторія',
       works: 'Проєкти',
+      notes: 'Нотатки',
       approach: 'Підхід',
       contact: 'Контакт',
       sayHello: 'Написати',
@@ -1089,6 +1092,7 @@ export const TRANSLATIONS: Record<Locale, TranslationContent> = {
       slides: 'Витрина',
       lab: 'Лаборатория',
       works: 'Работы',
+      notes: 'Заметки',
       approach: 'Подход',
       contact: 'Контакт',
       sayHello: 'Написать',
