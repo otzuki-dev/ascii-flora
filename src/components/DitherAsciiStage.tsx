@@ -9,14 +9,17 @@ import {
 interface DitherAsciiStageProps {
   isDark: boolean;
   className?: string;
+  paused?: boolean;
   onLoadProgress?: (loaded: number, total: number) => void;
 }
 
 type StageSceneMode = 'upward-cosmos' | 'meadow' | 'floral';
+type StageSceneFit = 'cover' | 'contain';
 
 interface StageSceneConfig {
   src: string;
   mode: StageSceneMode;
+  fit?: StageSceneFit;
   cropInset?: { left: number; top: number; right: number; bottom: number };
 }
 
@@ -27,6 +30,7 @@ interface LoadedPhotoGrid {
   blossom: Float32Array;
   toneGrid: Uint8Array; // 0=zelyonka, 1=purple, 2=rose, 3=cloud/champagne
   mode: StageSceneMode;
+  fit: StageSceneFit;
 }
 
 interface FloatingPetal {
@@ -54,6 +58,7 @@ const STAGE_SCENES: StageSceneConfig[] = [
   {
     src: '/src/assets/images/hero_greek_floral_bust_1797003866019.jpg',
     mode: 'floral',
+    fit: 'contain',
   },
   {
     src: '/src/assets/images/lab_greek_floral_atrium_1797003865685.jpg',
@@ -63,12 +68,12 @@ const STAGE_SCENES: StageSceneConfig[] = [
 
 export const STAGE_SCENE_COUNT = STAGE_SCENES.length;
 
-// One discrete backdrop per section: cosmos only in hero, poppy meadow in slides/lab/notes, atrium in works, floral bust in approach/contact.
+// One discrete backdrop per section: cosmos only in hero, poppy meadow in slides/lab, atrium in works, floral bust in notes/approach/contact.
 const SECTION_SCENES: Array<{ id: string; scene: number }> = [
   { id: 'slides', scene: 1 },
   { id: 'lab', scene: 1 },
   { id: 'works', scene: 3 },
-  { id: 'notes', scene: 1 },
+  { id: 'notes', scene: 2 },
   { id: 'approach', scene: 2 },
   { id: 'contact', scene: 2 },
 ];
@@ -178,11 +183,13 @@ const smoothStippleGrid = (
 export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
   isDark,
   className = '',
+  paused = false,
   onLoadProgress,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const onLoadProgressRef = useRef(onLoadProgress);
+  const pausedRef = useRef(paused);
   const gridsRef = useRef<(LoadedPhotoGrid | null)[]>(STAGE_SCENES.map(() => null));
   const sizeRef = useRef<{ width: number; height: number }>({ width: 1280, height: 760 });
   const sceneInitializedRef = useRef(false);
@@ -228,6 +235,11 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
     atlasRef.current = null;
     needsRedrawRef.current = true;
   }, [isDark]);
+
+  useEffect(() => {
+    pausedRef.current = paused;
+    if (!paused) needsRedrawRef.current = true;
+  }, [paused]);
 
   useEffect(() => {
     let cancelled = false;
@@ -339,6 +351,7 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
           blossom,
           toneGrid,
           mode: scene.mode,
+          fit: scene.fit ?? 'cover',
         };
         needsRedrawRef.current = true;
         reportSettled();
@@ -511,7 +524,7 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
       if (!canvas.isConnected) return;
       rafId = requestAnimationFrame(drawFrame);
 
-      if (document.hidden) {
+      if (document.hidden || pausedRef.current) {
         lastTs = now;
         return;
       }
@@ -609,9 +622,18 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
       // Precompute cover mapping scalars (zero per-cell object allocs)
       // Anchor upward-cosmos cleanly to the bottom edge so stems grow tall out of the viewport base
       let axStart = 0, axSpan = 1, ayStart = 0, aySpan = 1;
+      let containX = 0, containY = 0, containW = 1, containH = 1;
+      let useContain = false;
       if (grid) {
         const imgAspect = grid.w / grid.h;
-        if (imgAspect > boxAspect) {
+        if (grid.fit === 'contain') {
+          useContain = true;
+          const fitScale = 1;
+          containW = fitScale * (imgAspect >= boxAspect ? 1 : imgAspect / boxAspect);
+          containH = fitScale * (imgAspect >= boxAspect ? boxAspect / imgAspect : 1);
+          containX = (1 - containW) * 0.5;
+          containY = (1 - containH) * 0.5;
+        } else if (imgAspect > boxAspect) {
           axSpan = boxAspect / imgAspect;
           axStart =
             grid.mode === 'upward-cosmos'
@@ -659,51 +681,49 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
           let tone = 0;
 
           if (grid) {
-            const gridX = (axStart + sx * axSpan) * grid.w - 0.5;
-            const gridY = (ayStart + sy * aySpan) * grid.h - 0.5;
-            if (isHeroScene) {
-              const gx = Math.max(0, Math.min(grid.w - 1, gridX));
-              const gy = Math.max(0, Math.min(grid.h - 1, gridY));
-              const x0 = gx | 0;
-              const y0 = gy | 0;
-              const x1 = x0 + 1 < grid.w ? x0 + 1 : x0;
-              const y1 = y0 + 1 < grid.h ? y0 + 1 : y0;
-              const tx = gx - x0;
-              const ty = gy - y0;
-              const i00 = y0 * grid.w + x0;
-              const i10 = y0 * grid.w + x1;
-              const i01 = y1 * grid.w + x0;
-              const i11 = y1 * grid.w + x1;
-              const w00 = (1 - tx) * (1 - ty);
-              const w10 = tx * (1 - ty);
-              const w01 = (1 - tx) * ty;
-              const w11 = tx * ty;
-              lum =
-                grid.data[i00] * w00 +
-                grid.data[i10] * w10 +
-                grid.data[i01] * w01 +
-                grid.data[i11] * w11;
-              petal =
-                grid.blossom[i00] * w00 +
-                grid.blossom[i10] * w10 +
-                grid.blossom[i01] * w01 +
-                grid.blossom[i11] * w11;
-              const toneX = tx < 0.5 ? x0 : x1;
-              const toneY = ty < 0.5 ? y0 : y1;
-              tone = grid.toneGrid[toneY * grid.w + toneX];
-            } else {
-              const sampleX = Math.min(
-                grid.w - 1,
-                Math.max(0, ((axStart + sx * axSpan) * grid.w) | 0)
-              );
-              const sampleY = Math.min(
-                grid.h - 1,
-                Math.max(0, ((ayStart + sy * aySpan) * grid.h) | 0)
-              );
-              const sIdx = sampleY * grid.w + sampleX;
-              lum = grid.data[sIdx];
-              petal = grid.blossom[sIdx];
-              tone = grid.toneGrid[sIdx];
+            const srcX = useContain ? (sx - containX) / containW : axStart + sx * axSpan;
+            const srcY = useContain ? (sy - containY) / containH : ayStart + sy * aySpan;
+            if (srcX >= 0 && srcX <= 1 && srcY >= 0 && srcY <= 1) {
+              const gridX = srcX * grid.w - 0.5;
+              const gridY = srcY * grid.h - 0.5;
+              if (isHeroScene) {
+                const gx = Math.max(0, Math.min(grid.w - 1, gridX));
+                const gy = Math.max(0, Math.min(grid.h - 1, gridY));
+                const x0 = gx | 0;
+                const y0 = gy | 0;
+                const x1 = x0 + 1 < grid.w ? x0 + 1 : x0;
+                const y1 = y0 + 1 < grid.h ? y0 + 1 : y0;
+                const tx = gx - x0;
+                const ty = gy - y0;
+                const i00 = y0 * grid.w + x0;
+                const i10 = y0 * grid.w + x1;
+                const i01 = y1 * grid.w + x0;
+                const i11 = y1 * grid.w + x1;
+                const w00 = (1 - tx) * (1 - ty);
+                const w10 = tx * (1 - ty);
+                const w01 = (1 - tx) * ty;
+                const w11 = tx * ty;
+                lum =
+                  grid.data[i00] * w00 +
+                  grid.data[i10] * w10 +
+                  grid.data[i01] * w01 +
+                  grid.data[i11] * w11;
+                petal =
+                  grid.blossom[i00] * w00 +
+                  grid.blossom[i10] * w10 +
+                  grid.blossom[i01] * w01 +
+                  grid.blossom[i11] * w11;
+                const toneX = tx < 0.5 ? x0 : x1;
+                const toneY = ty < 0.5 ? y0 : y1;
+                tone = grid.toneGrid[toneY * grid.w + toneX];
+              } else {
+                const sampleX = Math.min(grid.w - 1, Math.max(0, (srcX * grid.w) | 0));
+                const sampleY = Math.min(grid.h - 1, Math.max(0, (srcY * grid.h) | 0));
+                const sIdx = sampleY * grid.w + sampleX;
+                lum = grid.data[sIdx];
+                petal = grid.blossom[sIdx];
+                tone = grid.toneGrid[sIdx];
+              }
             }
           } else {
             lum = 0.25 + 0.18 * Math.sin(nx * 7 + time) * Math.cos(ny * 7 - time);

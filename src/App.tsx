@@ -225,7 +225,8 @@ function PortfolioApp() {
       setLoaderVisible(true);
       return;
     }
-    const delay = shouldReduceMotion() ? 0 : 280;
+    // Let the completed meadow finish blooming before dismissal.
+    const delay = shouldReduceMotion() ? 0 : 720;
     loaderTimerRef.current = window.setTimeout(() => {
       loaderTimerRef.current = null;
       setLoaderVisible(false);
@@ -308,6 +309,7 @@ function PortfolioApp() {
       {/* Full-Viewport Living Wildflower Meadow ASCII Backdrop (Interactive on Cursor Move) */}
       <DitherAsciiStage
         isDark={isDark}
+        paused={loaderVisible}
         onLoadProgress={handleAtlasProgress}
         className="fixed inset-0 z-[1] opacity-100"
       />
@@ -821,6 +823,7 @@ function PortfolioApp() {
           loaded={loaderProgress.loaded}
           total={loaderProgress.total}
           locale={locale}
+          isDark={isDark}
         />
       )}
     </div>
