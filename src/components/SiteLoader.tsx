@@ -26,6 +26,9 @@ interface LoaderSideBloom {
   glyph: string;
   tone: LoaderTone;
   size: number;
+  kind: BloomKind;
+  accent: LoaderTone;
+  seed: number;
 }
 
 interface LoaderStem {
@@ -40,9 +43,11 @@ interface LoaderStem {
   glyphSeed: number;
   tone: LoaderTone;
   bloomTone: LoaderTone;
+  bloomAccent: LoaderTone;
   bloomGlyph: string;
   bloomSize: number;
   bloomKind: BloomKind;
+  bloomSeed: number;
   start: number;
   span: number;
   leaves: LoaderLeaf[];
@@ -99,11 +104,16 @@ const PALETTES: Record<'light' | 'dark', Record<LoaderTone, string>> = {
   },
 };
 
-const BLOOM_SPECS: Array<{ tone: LoaderTone; glyphs: string[]; kind: BloomKind }> = [
-  { tone: 'purple', glyphs: ['✿', '✽'], kind: 'full' },
-  { tone: 'rose', glyphs: ['✿', '✽'], kind: 'full' },
-  { tone: 'champagne', glyphs: ['✿', '✽', '✦'], kind: 'star' },
-  { tone: 'mint', glyphs: ['✦', '✽'], kind: 'spray' },
+const BLOOM_SPECS: Array<{
+  tone: LoaderTone;
+  accent: LoaderTone;
+  glyphs: string[];
+  kind: BloomKind;
+}> = [
+  { tone: 'purple', accent: 'champagne', glyphs: ['❀', '✿', '✾'], kind: 'full' },
+  { tone: 'rose', accent: 'champagne', glyphs: ['❁', '✿', '✾'], kind: 'full' },
+  { tone: 'champagne', accent: 'mint', glyphs: ['✺', '✹', '✦'], kind: 'star' },
+  { tone: 'mint', accent: 'purple', glyphs: ['✽', '❋', '✾'], kind: 'spray' },
 ];
 const BLOOM_POOL = [0, 1, 2, 3, 0, 1, 2];
 
@@ -112,25 +122,6 @@ const STEM_PATTERNS = [
   ['|', '|', ':', '|', ';', '|'],
   ['|', '|', '|', ':', '|', ';'],
 ];
-
-const SATELLITES: Record<BloomKind, Array<[number, number, string]>> = {
-  full: [
-    [-1.05, 0.34, '·'],
-    [0.96, 0.12, '·'],
-    [-0.32, -0.86, '✦'],
-    [0.42, 0.98, '*'],
-  ],
-  star: [
-    [-0.9, -0.42, '✦'],
-    [0.92, 0.3, '*'],
-    [-0.4, 0.86, '·'],
-  ],
-  spray: [
-    [-0.82, 0.4, ':'],
-    [0.9, -0.2, '·'],
-    [0.15, -0.95, '✦'],
-  ],
-};
 
 const MOTE_GLYPHS = ['·', '.', '✦', '*', ';'];
 
@@ -157,10 +148,7 @@ interface GlyphAtlas {
   index: Map<string, number>;
 }
 
-interface GlyphAtlases {
-  small: Record<LoaderTone, GlyphAtlas>;
-  large: Record<LoaderTone, GlyphAtlas>;
-}
+type GlyphAtlases = Record<LoaderTone, GlyphAtlas>;
 
 const LOADER_TONES: LoaderTone[] = ['stem', 'mint', 'purple', 'rose', 'champagne'];
 const ATLAS_GLYPHS = [
@@ -180,11 +168,13 @@ const ATLAS_GLYPHS = [
   'o',
 ];
 const SMALL_ATLAS_FONT = 48;
-const LARGE_ATLAS_FONT = 112;
-const GLYPH_SCALE_SWITCH = 26;
 const LOADER_REVEAL_SECONDS = 4.2;
 const LOADER_FINAL_HOLD_MS = 900;
 const LOADER_REDUCED_MIN_MS = 4200;
+const LOADER_REDUCED_PROGRESS_SECONDS = Math.max(
+  0.1,
+  (LOADER_REDUCED_MIN_MS - LOADER_FINAL_HOLD_MS) / 1000
+);
 
 const buildGlyphAtlas = (color: string, fontPx: number): GlyphAtlas => {
   const cell = Math.ceil(fontPx * 1.5);
@@ -209,14 +199,17 @@ const buildGlyphAtlas = (color: string, fontPx: number): GlyphAtlas => {
   };
 };
 
+const ATLAS_CACHE = new WeakMap<Record<LoaderTone, string>, GlyphAtlases>();
+
 const buildGlyphAtlases = (palette: Record<LoaderTone, string>): GlyphAtlases => {
-  const small = {} as Record<LoaderTone, GlyphAtlas>;
-  const large = {} as Record<LoaderTone, GlyphAtlas>;
+  const cached = ATLAS_CACHE.get(palette);
+  if (cached) return cached;
+  const atlases = {} as GlyphAtlases;
   for (const tone of LOADER_TONES) {
-    small[tone] = buildGlyphAtlas(palette[tone], SMALL_ATLAS_FONT);
-    large[tone] = buildGlyphAtlas(palette[tone], LARGE_ATLAS_FONT);
+    atlases[tone] = buildGlyphAtlas(palette[tone], SMALL_ATLAS_FONT);
   }
-  return { small, large };
+  ATLAS_CACHE.set(palette, atlases);
+  return atlases;
 };
 
 const MOTES: LoaderMote[] = Array.from({ length: 24 }, (_, index) => {
@@ -252,6 +245,16 @@ const buildGarden = (width: number, height: number): LoaderGarden => {
     [0.32, 0.62],
     [0.5, 0.82],
   ];
+  const startRanges: Array<[number, number]> = [
+    [0.0, 0.12],
+    [0.16, 0.28],
+    [0.36, 0.46],
+  ];
+  const spanRanges: Array<[number, number]> = [
+    [0.48, 0.56],
+    [0.46, 0.54],
+    [0.44, 0.52],
+  ];
 
   const stemsByLayer: [LoaderStem[], LoaderStem[], LoaderStem[]] = [[], [], []];
 
@@ -273,8 +276,11 @@ const buildGarden = (width: number, height: number): LoaderGarden => {
       );
 
       const start =
-        0.015 + hash(seed + 2) * (layer === 0 ? 0.27 : layer === 1 ? 0.22 : 0.17);
-      const span = 0.5 + hash(seed + 3) * 0.14;
+        startRanges[layer][0] +
+        hash(seed + 2) * (startRanges[layer][1] - startRanges[layer][0]);
+      const span =
+        spanRanges[layer][0] +
+        hash(seed + 3) * (spanRanges[layer][1] - spanRanges[layer][0]);
 
       const spec = BLOOM_SPECS[BLOOM_POOL[Math.floor(hash(seed + 11) * BLOOM_POOL.length)]];
       const bloomSize = [1.52, 1.78, 2.02][layer] + hash(seed + 13) * 0.32;
@@ -312,6 +318,9 @@ const buildGarden = (width: number, height: number): LoaderGarden => {
           tone: sideSpec.tone,
           size:
             layer === 2 ? 0.86 + hash(seed + 29) * 0.14 : 0.7 + hash(seed + 29) * 0.12,
+          kind: sideSpec.kind,
+          accent: sideSpec.accent,
+          seed: Math.floor(hash(seed + 30) * 1000),
         };
       }
 
@@ -328,9 +337,11 @@ const buildGarden = (width: number, height: number): LoaderGarden => {
         glyphSeed: Math.floor(hash(seed + 9) * 1000),
         tone: hash(seed + 10) > 0.86 ? 'mint' : 'stem',
         bloomTone: spec.tone,
+        bloomAccent: spec.accent,
         bloomGlyph: spec.glyphs[Math.floor(hash(seed + 12) * spec.glyphs.length)],
         bloomSize,
         bloomKind: spec.kind,
+        bloomSeed: Math.floor(hash(seed + 31) * 1000),
         start,
         span,
         leaves,
@@ -469,6 +480,204 @@ const buildStemSprite = (
   );
 };
 
+const buildBloomSprite = (
+  kind: BloomKind,
+  glyph: string,
+  tone: LoaderTone,
+  accent: LoaderTone,
+  size: number,
+  seed: number,
+  palette: Record<LoaderTone, string>,
+  dpr: number
+): GardenSprite => {
+  const s = Math.max(8, size);
+  const half = Math.ceil(s * (kind === 'spray' ? 1.65 : 1.5)) + 2;
+  const rand = (offset: number) => hash(seed + offset * 13.37);
+
+  return createSprite(
+    { minX: -half, maxX: half, minY: -half, maxY: half },
+    dpr,
+    (ctx) => {
+      const paint = (
+        mark: string,
+        x: number,
+        y: number,
+        fontPx: number,
+        alpha: number,
+        color: LoaderTone,
+        rotation = 0,
+        stretchX = 1,
+        stretchY = 1
+      ) => {
+        ctx.save();
+        ctx.translate(x, y);
+        if (rotation !== 0) ctx.rotate(rotation);
+        if (stretchX !== 1 || stretchY !== 1) ctx.scale(stretchX, stretchY);
+        ctx.globalAlpha = alpha;
+        ctx.font = fontFor(fontPx);
+        ctx.fillStyle = palette[color];
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(mark, 0, 0);
+        ctx.restore();
+      };
+
+      const sparkles = (count: number) => {
+        for (let i = 0; i < count; i++) {
+          const angle = rand(50 + i * 4) * TAU;
+          const radius = s * (1.02 + rand(51 + i * 4) * 0.3);
+          const dot = i % 2 === 0;
+          paint(
+            dot ? '✦' : '·',
+            Math.cos(angle) * radius,
+            Math.sin(angle) * radius,
+            s * (dot ? 0.3 : 0.5),
+            0.32 + rand(52 + i * 4) * 0.2,
+            accent,
+            angle,
+            dot ? 1 : 1.8,
+            dot ? 1 : 0.7
+          );
+        }
+      };
+
+      const petal = (
+        x: number,
+        y: number,
+        rx: number,
+        ry: number,
+        angle: number,
+        alpha: number
+      ) => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = palette[tone];
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rx, ry, 0, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      };
+
+      const stamen = (
+        x: number,
+        y: number,
+        radius: number,
+        alpha: number,
+        color: LoaderTone = accent
+      ) => {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = palette[color];
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      };
+
+      if (kind === 'spray') {
+        const florets: Array<[number, number, number]> = [
+          [-0.62, 0.18, 0.52],
+          [0.52, 0.3, 0.46],
+          [-0.25, -0.42, 0.56],
+          [0.28, -0.48, 0.5],
+          [0.05, 0.5, 0.44],
+          [0.0, -0.02, 0.68],
+        ];
+        for (let i = 0; i < florets.length; i++) {
+          const [offsetX, offsetY, scale] = florets[i];
+          const fx = (offsetX + (rand(100 + i * 6) - 0.5) * 0.18) * s;
+          const fy = (offsetY + (rand(101 + i * 6) - 0.5) * 0.18) * s;
+          const fs = s * scale;
+          for (let petalIndex = 0; petalIndex < 5; petalIndex++) {
+            const angle = (petalIndex / 5) * TAU + rand(110 + i * 6 + petalIndex) * 0.45;
+            petal(
+              fx + Math.cos(angle) * fs * 0.2,
+              fy + Math.sin(angle) * fs * 0.2,
+              fs * 0.24,
+              fs * 0.11,
+              angle,
+              0.5 + rand(115 + i * 6 + petalIndex) * 0.16
+            );
+          }
+          stamen(fx, fy, fs * 0.1, 0.92);
+          if (i === florets.length - 1) {
+            paint(glyph, fx, fy, fs * 0.52, 0.55, tone);
+          }
+        }
+        sparkles(3);
+        return;
+      }
+
+      if (kind === 'star') {
+        const outerPetals = 10;
+        for (let i = 0; i < outerPetals; i++) {
+          const angle = (i / outerPetals) * TAU + (rand(2 + i) - 0.5) * 0.12;
+          petal(
+            Math.cos(angle) * s * 0.36,
+            Math.sin(angle) * s * 0.36,
+            s * 0.3,
+            s * (0.065 + rand(20 + i) * 0.02),
+            angle,
+            0.55 + rand(20 + i) * 0.16
+          );
+        }
+        for (let i = 0; i < 7; i++) {
+          const angle = (i / 7) * TAU + 0.24 + (rand(30 + i) - 0.5) * 0.12;
+          petal(
+            Math.cos(angle) * s * 0.2,
+            Math.sin(angle) * s * 0.2,
+            s * 0.17,
+            s * 0.05,
+            angle,
+            0.78
+          );
+        }
+        paint(glyph, 0, 0, s * 0.8, 0.94, tone);
+        for (let i = 0; i < 8; i++) {
+          const angle = (i / 8) * TAU + rand(40 + i) * 0.25;
+          stamen(Math.cos(angle) * s * 0.24, Math.sin(angle) * s * 0.24, s * 0.04, 0.95);
+        }
+        stamen(0, 0, s * 0.1, 1);
+        sparkles(3);
+        return;
+      }
+
+      const outerPetals = 7;
+      for (let i = 0; i < outerPetals; i++) {
+        const angle = (i / outerPetals) * TAU + rand(60 + i) * 0.2;
+        petal(
+          Math.cos(angle) * s * 0.42,
+          Math.sin(angle) * s * 0.42,
+          s * 0.32,
+          s * (0.16 + rand(70 + i) * 0.04),
+          angle,
+          0.4 + rand(75 + i) * 0.12
+        );
+      }
+      for (let i = 0; i < 5; i++) {
+        const angle = (i / 5) * TAU + 0.4 + rand(80 + i) * 0.2;
+        petal(
+          Math.cos(angle) * s * 0.24,
+          Math.sin(angle) * s * 0.24,
+          s * 0.22,
+          s * 0.12,
+          angle,
+          0.68
+        );
+      }
+      paint(glyph, 0, 0, s * 0.94, 0.96, tone);
+      for (let i = 0; i < 6; i++) {
+        const angle = (i / 6) * TAU + rand(95 + i) * 0.25;
+        stamen(Math.cos(angle) * s * 0.23, Math.sin(angle) * s * 0.23, s * 0.04, 0.9);
+      }
+      stamen(0, 0, s * 0.1, 0.98);
+      sparkles(3);
+    }
+  );
+};
+
 const buildBladeSprite = (
   blade: LoaderBlade,
   palette: Record<LoaderTone, string>,
@@ -500,6 +709,16 @@ const buildBladeSprite = (
   );
 };
 
+interface GardenSpriteBundle {
+  garden: LoaderGarden;
+  stemSprites: Map<LoaderStem, GardenSprite>;
+  bloomSprites: Map<LoaderStem, GardenSprite>;
+  sideBloomSprites: Map<LoaderStem, GardenSprite>;
+  bladeSprites: Map<LoaderBlade, GardenSprite>;
+}
+
+const GARDEN_SPRITE_CACHE = new Map<string, GardenSpriteBundle>();
+
 export const SiteLoader: React.FC<SiteLoaderProps> = ({
   loaded,
   total,
@@ -511,17 +730,21 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
   const safeTotal = Math.max(1, total);
   const safeLoaded = Math.max(0, Math.min(loaded, safeTotal));
   const progress = safeLoaded / safeTotal;
-  const percent = Math.round(progress * 100);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const targetRef = useRef(progress);
   const shownRef = useRef(0);
+  const displayPercentRef = useRef(0);
+  const [displayPercent, setDisplayPercent] = useState(0);
   const timeRef = useRef(0.6);
-  const staticDrawRef = useRef<(() => void) | null>(null);
   const onRevealCompleteRef = useRef(onRevealComplete);
   const mountedAtRef = useRef<number>(
     typeof performance !== 'undefined' ? performance.now() : 0
+  );
+  const displayedStage = Math.min(
+    safeTotal,
+    Math.max(1, Math.ceil((displayPercent / 100) * safeTotal))
   );
 
   const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
@@ -544,21 +767,7 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
 
   useEffect(() => {
     targetRef.current = progress;
-    if (reducedMotion) {
-      shownRef.current = progress;
-      staticDrawRef.current?.();
-    }
-  }, [progress, reducedMotion]);
-
-  useEffect(() => {
-    if (!reducedMotion || progress < 1) return;
-    const elapsed = performance.now() - mountedAtRef.current;
-    const wait = Math.max(LOADER_FINAL_HOLD_MS, LOADER_REDUCED_MIN_MS - elapsed);
-    const timer = window.setTimeout(() => {
-      onRevealCompleteRef.current?.();
-    }, wait);
-    return () => window.clearTimeout(timer);
-  }, [progress, reducedMotion]);
+  }, [progress]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -574,7 +783,7 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
     const bladeAlpha = isDark ? 0.34 : 0.3;
 
     const drawGlyph = (glyph: string, x: number, y: number, size: number, tone: LoaderTone) => {
-      const atlas = size >= GLYPH_SCALE_SWITCH ? atlases.large[tone] : atlases.small[tone];
+      const atlas = atlases[tone];
       const index = atlas.index.get(glyph);
       if (index === undefined) return;
       const dest = atlas.cell * (size / atlas.font);
@@ -594,8 +803,11 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
     let width = 0;
     let height = 0;
     let dpr = 1;
+    let sized = false;
     let garden: LoaderGarden = { stemsByLayer: [[], [], []], blades: [] };
     let stemSprites = new Map<LoaderStem, GardenSprite>();
+    let bloomSprites = new Map<LoaderStem, GardenSprite>();
+    let sideBloomSprites = new Map<LoaderStem, GardenSprite>();
     let bladeSprites = new Map<LoaderBlade, GardenSprite>();
     let groundGradient: CanvasGradient | null = null;
     let rafId = 0;
@@ -638,21 +850,75 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
       const nextWidth = Math.max(320, Math.round(rect.width || window.innerWidth));
       const nextHeight = Math.max(320, Math.round(rect.height || window.innerHeight));
       const nextDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      if (sized && nextWidth === width && nextHeight === height && nextDpr === dpr) return;
+      sized = true;
       width = nextWidth;
       height = nextHeight;
       dpr = nextDpr;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
-      garden = buildGarden(width, height);
-      stemSprites = new Map();
-      for (const layerStems of garden.stemsByLayer) {
-        for (const stem of layerStems) {
-          stemSprites.set(stem, buildStemSprite(stem, palette, dpr));
+      const cacheKey = `${isDark ? 'd' : 'l'}:${width}x${height}@${dpr}`;
+      const cached = GARDEN_SPRITE_CACHE.get(cacheKey);
+      if (cached) {
+        garden = cached.garden;
+        stemSprites = cached.stemSprites;
+        bloomSprites = cached.bloomSprites;
+        sideBloomSprites = cached.sideBloomSprites;
+        bladeSprites = cached.bladeSprites;
+      } else {
+        garden = buildGarden(width, height);
+        stemSprites = new Map();
+        bloomSprites = new Map();
+        sideBloomSprites = new Map();
+        for (const layerStems of garden.stemsByLayer) {
+          for (const stem of layerStems) {
+            stemSprites.set(stem, buildStemSprite(stem, palette, dpr));
+            bloomSprites.set(
+              stem,
+              buildBloomSprite(
+                stem.bloomKind,
+                stem.bloomGlyph,
+                stem.bloomTone,
+                stem.bloomAccent,
+                stem.glyphSize * stem.bloomSize,
+                stem.bloomSeed,
+                palette,
+                dpr
+              )
+            );
+            if (stem.sideBloom) {
+              const side = stem.sideBloom;
+              sideBloomSprites.set(
+                stem,
+                buildBloomSprite(
+                  side.kind,
+                  side.glyph,
+                  side.tone,
+                  side.accent,
+                  stem.glyphSize * side.size,
+                  side.seed,
+                  palette,
+                  dpr
+                )
+              );
+            }
+          }
         }
-      }
-      bladeSprites = new Map();
-      for (const blade of garden.blades) {
-        bladeSprites.set(blade, buildBladeSprite(blade, palette, dpr));
+        bladeSprites = new Map();
+        for (const blade of garden.blades) {
+          bladeSprites.set(blade, buildBladeSprite(blade, palette, dpr));
+        }
+        GARDEN_SPRITE_CACHE.set(cacheKey, {
+          garden,
+          stemSprites,
+          bloomSprites,
+          sideBloomSprites,
+          bladeSprites,
+        });
+        if (GARDEN_SPRITE_CACHE.size > 2) {
+          const oldest = GARDEN_SPRITE_CACHE.keys().next().value;
+          if (oldest !== undefined) GARDEN_SPRITE_CACHE.delete(oldest);
+        }
       }
 
       const gradient = ctx.createLinearGradient(0, height * 0.62, 0, height);
@@ -668,7 +934,7 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
 
     const drawScene = (time: number, staticMode: boolean) => {
       if (width <= 0 || height <= 0) return;
-      const shown = staticMode ? targetRef.current : shownRef.current;
+      const shown = staticMode ? 1 : shownRef.current;
 
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -751,10 +1017,17 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
               stem.tone
             );
             const sideAlpha = clamp01((local - side.t - 0.06) / 0.22) * (0.55 + 0.45 * grow);
-            if (sideAlpha > 0.01) {
-              const sideSize = size * side.size * (0.74 + 0.26 * grow);
-              ctx.globalAlpha = Math.min(1, bloomAlpha * sideAlpha);
-              drawGlyph(side.glyph, tipX, tipY - size * 0.45, sideSize, side.tone);
+            const sideSprite = sideBloomSprites.get(stem);
+            if (sideAlpha > 0.01 && sideSprite) {
+              const sideScale = 0.74 + 0.26 * grow;
+              ctx.globalAlpha = Math.min(1, bloomAlpha * sideAlpha * 1.15);
+              ctx.drawImage(
+                sideSprite.canvas,
+                tipX + sideSprite.minX * sideScale,
+                tipY - size * 0.45 + sideSprite.minY * sideScale,
+                sideSprite.logicalWidth * sideScale,
+                sideSprite.logicalHeight * sideScale
+              );
             }
           }
 
@@ -772,22 +1045,16 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
             }
 
             if (bloom > 0.01) {
-              const mainSize = size * stem.bloomSize * (0.72 + 0.28 * bloom);
-              ctx.globalAlpha = bloomAlpha * bloom;
-              drawGlyph(stem.bloomGlyph, topX, topY, mainSize, stem.bloomTone);
-
-              const satellites = SATELLITES[stem.bloomKind];
-              const satelliteSize = size * (layer === 0 ? 0.58 : 0.68);
-              const radius = size * (layer === 0 ? 0.82 : 1.02) * bloom;
-              ctx.globalAlpha = bloomAlpha * bloom * 0.64;
-              for (let i = 0; i < satellites.length; i++) {
-                const satellite = satellites[i];
-                drawGlyph(
-                  satellite[2],
-                  topX + satellite[0] * radius,
-                  topY + satellite[1] * radius,
-                  satelliteSize,
-                  stem.bloomTone
+              const bloomSprite = bloomSprites.get(stem);
+              if (bloomSprite) {
+                const bloomScale = 0.72 + 0.28 * bloom;
+                ctx.globalAlpha = Math.min(1, bloomAlpha * bloom * 1.08);
+                ctx.drawImage(
+                  bloomSprite.canvas,
+                  topX + bloomSprite.minX * bloomScale,
+                  topY + bloomSprite.minY * bloomScale,
+                  bloomSprite.logicalWidth * bloomScale,
+                  bloomSprite.logicalHeight * bloomScale
                 );
               }
             }
@@ -809,56 +1076,59 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
       ctx.globalAlpha = 1;
     };
 
+    const applyProgress = (value: number) => {
+      const next = Math.round(value * 100);
+      if (next !== displayPercentRef.current) {
+        displayPercentRef.current = next;
+        setDisplayPercent(next);
+      }
+    };
+
     const observer = new ResizeObserver(() => {
       resize();
       drawScene(reducedMotion ? 0.8 : timeRef.current, reducedMotion);
     });
 
-    staticDrawRef.current = () => {
-      if (!reducedMotion) return;
-      shownRef.current = targetRef.current;
-      drawScene(0.8, true);
-    };
-
     resize();
     observer.observe(root);
+    drawScene(reducedMotion ? 0.8 : timeRef.current, reducedMotion);
 
-    if (reducedMotion) {
-      shownRef.current = targetRef.current;
-      drawScene(0.8, true);
-    } else {
-      let fullShownAt: number | null = null;
-      let completed = false;
-      const tick = (now: number) => {
-        if (disposed) return;
-        rafId = requestAnimationFrame(tick);
-        const rawDt = Math.max(0, (now - lastTs) / 1000);
-        const dt = Math.min(0.05, rawDt);
-        const revealDt = Math.min(0.25, rawDt);
-        lastTs = now;
-        if (document.hidden) return;
-        timeRef.current += dt;
-        const target = targetRef.current;
-        const current = shownRef.current;
-        if (current < target) {
-          // Grow no faster than the full reveal timeline, even when every asset is cached.
-          shownRef.current = Math.min(target, current + revealDt / LOADER_REVEAL_SECONDS);
-        } else if (Math.abs(target - current) < 0.0005) {
-          shownRef.current = target;
-        }
-        if (shownRef.current >= 1 - 0.0005 && target >= 1) {
-          if (fullShownAt === null) fullShownAt = now;
-          if (!completed && now - fullShownAt >= LOADER_FINAL_HOLD_MS) {
-            completed = true;
-            onRevealCompleteRef.current?.();
-          }
-        } else {
-          fullShownAt = null;
-        }
-        drawScene(timeRef.current, false);
-      };
+    let fullShownAt: number | null = null;
+    let completed = false;
+    const revealSeconds = reducedMotion
+      ? LOADER_REDUCED_PROGRESS_SECONDS
+      : LOADER_REVEAL_SECONDS;
+    const tick = (now: number) => {
+      if (disposed) return;
       rafId = requestAnimationFrame(tick);
-    }
+      const rawDt = Math.max(0, (now - lastTs) / 1000);
+      const dt = Math.min(0.05, rawDt);
+      const revealDt = Math.min(0.25, rawDt);
+      lastTs = now;
+      if (document.hidden) return;
+      if (!reducedMotion) timeRef.current += dt;
+      const target = targetRef.current;
+      const current = shownRef.current;
+      shownRef.current = current < 1 ? Math.min(1, current + revealDt / revealSeconds) : 1;
+      applyProgress(shownRef.current);
+
+      if (shownRef.current >= 1 - 0.0005 && target >= 1) {
+        if (fullShownAt === null) fullShownAt = now;
+        const minHold = Math.max(
+          LOADER_FINAL_HOLD_MS,
+          LOADER_REDUCED_MIN_MS - (now - mountedAtRef.current)
+        );
+        if (!completed && now - fullShownAt >= minHold) {
+          completed = true;
+          onRevealCompleteRef.current?.();
+        }
+      } else {
+        fullShownAt = null;
+      }
+
+      if (!reducedMotion) drawScene(timeRef.current, false);
+    };
+    rafId = requestAnimationFrame(tick);
 
     if (typeof document !== 'undefined' && document.fonts?.ready) {
       void document.fonts.ready.then(() => {
@@ -870,7 +1140,6 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
       disposed = true;
       cancelAnimationFrame(rafId);
       observer.disconnect();
-      if (staticDrawRef.current) staticDrawRef.current = null;
     };
   }, [isDark, reducedMotion]);
 
@@ -910,7 +1179,7 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
             </span>
           </div>
           <span className="shrink-0 font-mono-code text-xs text-[#3D5148] dark:text-[#9DB3A8]">
-            {safeLoaded}/{safeTotal}
+            {displayedStage}/{safeTotal}
           </span>
         </div>
 
@@ -920,9 +1189,9 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
           </p>
           <span
             aria-hidden="true"
-            className="shrink-0 font-mono-code text-4xl font-semibold leading-none text-[#6746C4] dark:text-[#C5AEFF] sm:text-5xl"
+            className="inline-block min-w-[4.3ch] shrink-0 text-right font-mono-code text-4xl font-semibold leading-none tabular-nums text-[#6746C4] dark:text-[#C5AEFF] sm:text-5xl"
           >
-            {percent}%
+            {displayPercent}%
           </span>
         </div>
 
@@ -930,14 +1199,14 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
           role="progressbar"
           aria-label={copy.label}
           aria-valuemin={0}
-          aria-valuemax={total}
-          aria-valuenow={safeLoaded}
-          aria-valuetext={`${percent}%`}
+          aria-valuemax={100}
+          aria-valuenow={displayPercent}
+          aria-valuetext={`${displayPercent}%`}
           className="loader-progress-track relative z-10 mt-6 h-4 overflow-hidden border border-[#101915]/15 bg-[#101915]/8 dark:border-[#ECF4EF]/15 dark:bg-[#ECF4EF]/8 sm:mt-7"
         >
           <div
             className="loader-progress-fill h-full bg-gradient-to-r from-[#58D5A7] via-[#6CE6BC] to-[#C5AEFF] dark:from-[#3FC999] dark:via-[#6CE6BC] dark:to-[#C5AEFF]"
-            style={{ width: `${percent}%` }}
+            style={{ width: `${displayPercent}%` }}
           />
         </div>
 
@@ -946,10 +1215,10 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
             aria-hidden="true"
             className="loader-glyphs font-mono-code text-sm text-[#6746C4] dark:text-[#C5AEFF]"
           >
-            ✿ ✽ ✦ ✿ ✽ ✦
+            ❀ ✿ ❁ ✽ ✾ ✦
           </span>
           <span className="font-mono-code text-[10px] uppercase tracking-[0.18em] text-[#3D5148] dark:text-[#9DB3A8]">
-            ASCII · {String(safeLoaded).padStart(2, '0')}/{String(safeTotal).padStart(2, '0')}
+            ASCII · {String(displayedStage).padStart(2, '0')}/{String(safeTotal).padStart(2, '0')}
           </span>
         </div>
       </div>
