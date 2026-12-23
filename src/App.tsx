@@ -1,4 +1,13 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  startTransition,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { ArrowDown, ArrowDownRight, ArrowUpRight, Moon, Sun } from 'lucide-react';
 import { motion, useScroll, useTransform } from 'motion/react';
 import { ApproachAndContact } from './components/ApproachAndContact';
@@ -10,7 +19,7 @@ import {
   OliveLaurelMark,
   ZeroGravityCard,
 } from './components/ArchitecturalFrame';
-import { DitherAsciiStage, STAGE_SCENE_COUNT } from './components/DitherAsciiStage';
+import { DitherAsciiStage } from './components/DitherAsciiStage';
 import { DitheredMediaCanvas } from './components/DitheredMediaCanvas';
 import { DitherLabSection } from './components/DitherLabSection';
 import { FloatingSlidesDeck } from './components/FloatingSlidesDeck';
@@ -76,11 +85,8 @@ function PortfolioApp() {
 
   const [activePortalId, setActivePortalId] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState<boolean>(false);
-  const [loaderProgress, setLoaderProgress] = useState<{
-    loaded: number;
-    total: number;
-  }>({ loaded: 0, total: STAGE_SCENE_COUNT });
   const [loaderVisible, setLoaderVisible] = useState<boolean>(true);
+  const [sitePhase, setSitePhase] = useState<number>(0);
   const [inkWash, setInkWash] = useState<{ key: number; kind: 'theme' | 'scene' } | null>(
     null
   );
@@ -225,11 +231,14 @@ function PortfolioApp() {
     };
   }, []);
 
-  const handleAtlasProgress = useCallback((loaded: number, total: number) => {
-    setLoaderProgress((prev) =>
-      prev && prev.loaded === loaded && prev.total === total ? prev : { loaded, total }
+  useEffect(() => {
+    if (sitePhase >= 8) return;
+    const timer = window.setTimeout(
+      () => startTransition(() => setSitePhase((phase) => Math.min(8, phase + 1))),
+      sitePhase === 0 ? 80 : 120
     );
-  }, []);
+    return () => window.clearTimeout(timer);
+  }, [sitePhase]);
 
   const handleLoaderRevealComplete = useCallback(() => {
     setLoaderVisible(false);
@@ -292,7 +301,6 @@ function PortfolioApp() {
       <DitherAsciiStage
         isDark={isDark}
         paused={loaderVisible}
-        onLoadProgress={handleAtlasProgress}
         className="fixed inset-0 z-[1] opacity-100"
       />
 
@@ -309,7 +317,12 @@ function PortfolioApp() {
         className="pointer-events-none fixed inset-0 z-[3] blue-noise-overlay opacity-[0.06] dark:opacity-[0.07]"
       />
 
-      <div className="relative z-10">
+      {sitePhase >= 1 && (
+      <div
+        className="relative z-10"
+        aria-hidden={loaderVisible || undefined}
+        inert={loaderVisible}
+      >
         <Navbar
           onOpenContact={() => scrollToSection('contact')}
           onOpenPalette={() => setPaletteOpen(true)}
@@ -559,6 +572,7 @@ function PortfolioApp() {
           </section>
 
           {/* Endless Continuous Dual Orbital Marquee Carousels */}
+          {sitePhase >= 2 && (
           <div className="border-y border-[#101915]/15 dark:border-[#ECF4EF]/15 bg-[#F4F7F5]/92 dark:bg-[#070C0A]/92 overflow-hidden select-none">
             {/* Marquee Row 1: Continuous Infinite Typography Loop */}
             <div className="py-3.5 border-b border-[#101915]/12 dark:border-[#ECF4EF]/12 overflow-hidden">
@@ -648,8 +662,10 @@ function PortfolioApp() {
               </div>
             </div>
           </div>
+          )}
 
           {/* Interactive Portfolio Chapters */}
+          {sitePhase >= 3 && (
           <div className="bg-[#F4F7F5]/68 dark:bg-[#070C0A]/86">
             <FloatingSlidesDeck
               projects={copy.projects}
@@ -658,26 +674,32 @@ function PortfolioApp() {
               copy={copy.slidesSection}
             />
 
-            <DitherLabSection isDark={isDark} copy={copy.labSection} />
+            {sitePhase >= 4 && <DitherLabSection isDark={isDark} copy={copy.labSection} />}
 
+            {sitePhase >= 5 && (
             <ProjectsBentoGrid
               projects={copy.projects}
               isDark={isDark}
               onOpenPortal={(proj) => setActivePortalId(proj.id)}
               copy={copy.worksSection}
             />
+            )}
 
-            <NotesSection copy={NOTES_COPY[locale]} />
+            {sitePhase >= 6 && <NotesSection copy={NOTES_COPY[locale]} />}
 
+            {sitePhase >= 7 && (
             <ApproachAndContact
               isDark={isDark}
               approachCopy={copy.approachSection}
               contactCopy={copy.contactSection}
             />
+            )}
           </div>
+          )}
         </main>
 
         {/* Clean Minimalist Footer */}
+        {sitePhase >= 8 && (
         <footer className="border-t border-[#101915]/14 dark:border-[#ECF4EF]/14 bg-[#F4F7F5]/92 dark:bg-[#070C0A]/92 py-10">
           <div className="max-w-7xl mx-auto px-6 md:px-10 space-y-6">
             <BotanicalDivider tone="mint-iris" />
@@ -763,7 +785,9 @@ function PortfolioApp() {
             </div>
           </div>
         </footer>
+        )}
       </div>
+      )}
 
       {inkWash && (
         <div
@@ -800,10 +824,8 @@ function PortfolioApp() {
         </Suspense>
       )}
 
-      {loaderVisible && loaderProgress && (
+      {loaderVisible && (
         <SiteLoader
-          loaded={loaderProgress.loaded}
-          total={loaderProgress.total}
           locale={locale}
           isDark={isDark}
           onRevealComplete={handleLoaderRevealComplete}

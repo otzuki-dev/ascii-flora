@@ -4,8 +4,6 @@ import { Locale } from '../utils/portfolioLogic';
 import { CornerNodes, HellenicFloralMark } from './ArchitecturalFrame';
 
 interface SiteLoaderProps {
-  loaded: number;
-  total: number;
   locale: Locale;
   isDark: boolean;
   onRevealComplete?: () => void;
@@ -89,18 +87,18 @@ const TAU = Math.PI * 2;
 
 const PALETTES: Record<'light' | 'dark', Record<LoaderTone, string>> = {
   light: {
-    stem: '#16654A',
-    mint: '#147D5B',
-    purple: '#6746C4',
-    rose: '#B73F70',
-    champagne: '#8E6B1E',
+    stem: '#063C2A',
+    mint: '#0A533B',
+    purple: '#281278',
+    rose: '#7A1237',
+    champagne: '#6B4206',
   },
   dark: {
-    stem: '#4FCBA0',
-    mint: '#6CE6BC',
-    purple: '#C5AEFF',
-    rose: '#FF92B6',
-    champagne: '#F2E2BD',
+    stem: '#5CE0B2',
+    mint: '#74F0C6',
+    purple: '#CDB6FF',
+    rose: '#FF95BA',
+    champagne: '#F4E4BE',
   },
 };
 
@@ -110,22 +108,32 @@ const BLOOM_SPECS: Array<{
   glyphs: string[];
   kind: BloomKind;
 }> = [
-  { tone: 'purple', accent: 'champagne', glyphs: ['❀', '✿', '✾'], kind: 'full' },
-  { tone: 'rose', accent: 'champagne', glyphs: ['❁', '✿', '✾'], kind: 'full' },
-  { tone: 'champagne', accent: 'mint', glyphs: ['✺', '✹', '✦'], kind: 'star' },
-  { tone: 'mint', accent: 'purple', glyphs: ['✽', '❋', '✾'], kind: 'spray' },
+  { tone: 'purple', accent: 'champagne', glyphs: ['✿', '✽', '*'], kind: 'full' },
+  { tone: 'rose', accent: 'champagne', glyphs: ['✿', '✽', '*'], kind: 'full' },
+  { tone: 'champagne', accent: 'mint', glyphs: ['*', '✽', '+'], kind: 'star' },
+  { tone: 'mint', accent: 'purple', glyphs: ['✿', '*', '+'], kind: 'spray' },
 ];
 const BLOOM_POOL = [0, 1, 2, 3, 0, 1, 2];
 
-const STEM_PATTERNS = [
-  ['|', ':', '|', ';', '|', '.'],
-  ['|', '|', ':', '|', ';', '|'],
-  ['|', '|', '|', ':', '|', ';'],
-];
-
 const MOTE_GLYPHS = ['·', '.', '✦', '*', ';'];
 
-const STEM_ALPHAS = [0.3, 0.48, 0.72] as const;
+const STEM_ALPHAS = [0.52, 0.7, 0.9] as const;
+
+const ASCII_FILL_RAMP = ['.', ',', ':', ';', '+', '*', 'o', '0', '#', '%', '@', '&'];
+const ASCII_CORE_MARKS = ['@', '%', '#', '&', '✿', '✽', '*', '+'];
+
+const densityGlyph = (density: number, roll: number): string => {
+  const value = clamp01(density) * (ASCII_FILL_RAMP.length - 1) + (roll - 0.5) * 1.15;
+  const index = Math.max(0, Math.min(ASCII_FILL_RAMP.length - 1, Math.round(value)));
+  return ASCII_FILL_RAMP[index];
+};
+
+const slopeGlyph = (dx: number, dy: number): string => {
+  const product = dx * dy;
+  if (product < -0.16) return '/';
+  if (product > 0.16) return '\\';
+  return Math.abs(dy) >= Math.abs(dx) ? '|' : '-';
+};
 
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
 const lerp = (from: number, to: number, t: number) => from + (to - from) * t;
@@ -150,6 +158,223 @@ interface GlyphAtlas {
 
 type GlyphAtlases = Record<LoaderTone, GlyphAtlas>;
 
+const stampAtlasGlyph = (
+  ctx: CanvasRenderingContext2D,
+  atlas: GlyphAtlas,
+  mark: string,
+  x: number,
+  y: number,
+  cell: number,
+  alpha: number
+) => {
+  const index = atlas.index.get(mark);
+  if (index === undefined) return;
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  ctx.drawImage(
+    atlas.canvas,
+    index * atlas.cell,
+    0,
+    atlas.cell,
+    atlas.cell,
+    x - cell * 0.5,
+    y - cell * 0.5,
+    cell,
+    cell
+  );
+};
+
+interface RosetteOptions {
+  petalCount: number;
+  layers: 1 | 2 | 3;
+  pointed: boolean;
+  rotation: number;
+  alpha: number;
+  seed: number;
+  centerGlyph: string;
+}
+
+const drawRosette = (
+  ctx: CanvasRenderingContext2D,
+  atlases: GlyphAtlases,
+  cx: number,
+  cy: number,
+  radius: number,
+  cell: number,
+  tone: LoaderTone,
+  accent: LoaderTone,
+  options: RosetteOptions
+) => {
+  const { petalCount, layers, pointed, rotation, alpha, seed, centerGlyph } = options;
+  const defs =
+    layers === 3
+      ? [
+          { scale: 1, count: petalCount, rot: rotation, alpha: 0.86, round: !pointed },
+          {
+            scale: 0.72,
+            count: Math.max(5, petalCount - 1),
+            rot: rotation + Math.PI / petalCount,
+            alpha: 0.92,
+            round: !pointed,
+          },
+          {
+            scale: 0.45,
+            count: Math.max(4, petalCount - 2),
+            rot: rotation + 0.35,
+            alpha: 0.96,
+            round: true,
+          },
+        ]
+      : layers === 2
+        ? [
+            { scale: 1, count: petalCount, rot: rotation, alpha: 0.88, round: !pointed },
+            {
+              scale: 0.58,
+              count: Math.max(5, petalCount - 1),
+              rot: rotation + Math.PI / petalCount,
+              alpha: 0.95,
+              round: !pointed,
+            },
+          ]
+        : [{ scale: 1, count: petalCount, rot: rotation, alpha: 0.94, round: !pointed }];
+
+  for (const def of defs) {
+    const layerRadius = radius * def.scale;
+    const limit = Math.ceil((layerRadius + cell * 0.5) / cell);
+    const layerSeed = seed + def.scale * 91.7;
+
+    for (let gy = -limit; gy <= limit; gy++) {
+      const y = gy * cell;
+      for (let gx = -limit; gx <= limit; gx++) {
+        const x = gx * cell;
+        const r = Math.hypot(x, y);
+        if (r < cell * 0.35 || r > layerRadius * 1.03) continue;
+        const rho = r / layerRadius;
+        const theta = Math.atan2(y, x);
+        const phase = ((theta + def.rot) / TAU) * def.count;
+        const sectorIndex = Math.floor(phase);
+        const signed = phase - sectorIndex - 0.5;
+        const f = Math.abs(signed) * 2;
+        const petalIndex = ((sectorIndex % def.count) + def.count) % def.count;
+        const petalRoll = hash(layerSeed + petalIndex * 9.71);
+        const roll = hash(layerSeed + gx * 12.9898 + gy * 78.233 + 5.7);
+        let across = 0;
+
+        if (def.round) {
+          const profile = Math.sin(Math.PI * Math.pow(clamp01(rho), 0.86));
+          if (profile <= 0.001) continue;
+          const ruffle =
+            (0.06 * Math.sin(rho * 19 + petalIndex * 1.7 + layerSeed * 0.05) +
+              0.035 * Math.sin(rho * 33 + petalIndex * 0.6)) *
+            smoothstep(0.2, 0.78, rho);
+          const halfSpan = Math.min(
+            0.98,
+            Math.max(0.04, (0.94 * Math.pow(profile, 0.74) + ruffle) * (0.9 + 0.12 * petalRoll))
+          );
+          if (f > halfSpan) continue;
+          across = f / halfSpan;
+        } else {
+          const boundary =
+            layerRadius * (1 - 0.88 * Math.pow(f, 1.35)) * (0.88 + 0.12 * petalRoll);
+          if (r > boundary || rho < 0.07) continue;
+          across = f;
+        }
+
+        const edgeProx = 1 - across;
+        const tipFade = smoothstep(1.02, def.round ? 0.74 : 0.55, rho);
+        const baseFade = smoothstep(0.02, 0.14, rho);
+        const edgeDist = def.round
+          ? 1
+          : Math.max(0, 1 - rho / Math.max(0.001, 1 - 0.88 * Math.pow(f, 1.35)));
+        if (edgeProx < 0.14 && roll < 0.2) continue;
+        if (!def.round && edgeDist > 0 && edgeDist < 0.1 && roll < 0.25) continue;
+
+        let mark = '';
+        let glyphTone: LoaderTone = tone;
+        let cellAlpha = alpha * def.alpha * (0.88 + 0.16 * roll);
+        const veinBand = def.round ? across < 0.18 : across < 0.16;
+        const nearRim = def.round ? across > 0.9 : across > 0.82;
+
+        if (veinBand && rho > 0.2 && rho < 0.93 && roll > 0.22) {
+          mark = slopeGlyph(Math.cos(theta), Math.sin(theta));
+          cellAlpha *= 0.86;
+        } else {
+          const density =
+            baseFade *
+              (0.2 +
+                0.1 * tipFade +
+                (def.round ? 0.48 : 0.52) * Math.pow(edgeProx, 0.72)) +
+            0.04 * (roll - 0.5);
+          mark = densityGlyph(density, roll);
+          if (nearRim && roll > 0.62) mark = signed > 0 ? ')' : '(';
+          if (def.scale === 1 && rho > 0.9 && across < 0.3 && roll > 0.74) glyphTone = accent;
+        }
+
+        stampAtlasGlyph(
+          ctx,
+          atlases[glyphTone],
+          mark,
+          cx + x,
+          cy + y,
+          cell * (0.94 + 0.1 * roll),
+          cellAlpha
+        );
+      }
+    }
+  }
+
+  const coreRadius = radius * (layers === 3 ? 0.23 : layers === 2 ? 0.27 : 0.34);
+  const coreLimit = Math.ceil((coreRadius + cell * 0.4) / cell);
+  for (let gy = -coreLimit; gy <= coreLimit; gy++) {
+    const y = gy * cell;
+    for (let gx = -coreLimit; gx <= coreLimit; gx++) {
+      const x = gx * cell;
+      const r = Math.hypot(x, y);
+      if (r > coreRadius * 1.05) continue;
+      const rho = r / Math.max(0.001, coreRadius);
+      const roll = hash(seed + gx * 5.17 + gy * 7.31 + 33.7);
+      if (rho > 0.8 && roll < 0.4) continue;
+      const mark = densityGlyph(0.62 + 0.34 * (1 - rho), roll);
+      stampAtlasGlyph(
+        ctx,
+        atlases[accent],
+        mark,
+        cx + x,
+        cy + y,
+        cell * (0.92 + 0.12 * roll),
+        alpha * (0.86 + 0.14 * roll)
+      );
+    }
+  }
+
+  if (radius >= cell * 4) {
+    const stamenCount = Math.max(6, Math.round(petalCount * 1.7));
+    for (let i = 0; i < stamenCount; i++) {
+      const angle = rotation + (i / stamenCount) * TAU + (hash(seed + i * 3.7) - 0.5) * 0.16;
+      const dist = coreRadius * (1.3 + hash(seed + i * 5.1) * 0.46);
+      const roll = hash(seed + i * 8.3 + 11.2);
+      stampAtlasGlyph(
+        ctx,
+        atlases[roll > 0.68 ? tone : accent],
+        densityGlyph(0.28 + roll * 0.34, roll),
+        cx + Math.cos(angle) * dist,
+        cy + Math.sin(angle) * dist,
+        cell * 0.88,
+        alpha * (0.72 + roll * 0.2)
+      );
+    }
+  }
+
+  stampAtlasGlyph(
+    ctx,
+    atlases[accent],
+    centerGlyph,
+    cx,
+    cy,
+    cell * 1.18,
+    Math.min(1, alpha + 0.06)
+  );
+};
+
 const LOADER_TONES: LoaderTone[] = ['stem', 'mint', 'purple', 'rose', 'champagne'];
 const ATLAS_GLYPHS = [
   '|',
@@ -158,23 +383,48 @@ const ATLAS_GLYPHS = [
   '.',
   "'",
   ',',
+  '`',
   '/',
   '\\',
+  '-',
+  '_',
+  '=',
+  '+',
+  '*',
+  '~',
+  '^',
+  '<',
+  '>',
+  '(',
+  ')',
+  '[',
+  ']',
+  '{',
+  '}',
+  'o',
+  '0',
+  '#',
+  '@',
+  '&',
+  '%',
+  '$',
+  '!',
+  '·',
+  '•',
   '✿',
   '✽',
   '✦',
-  '*',
-  '·',
-  'o',
+  '❀',
+  '✾',
+  '❁',
+  '✺',
+  '✹',
+  '❋',
 ];
 const SMALL_ATLAS_FONT = 48;
-const LOADER_REVEAL_SECONDS = 4.2;
-const LOADER_FINAL_HOLD_MS = 900;
-const LOADER_REDUCED_MIN_MS = 4200;
-const LOADER_REDUCED_PROGRESS_SECONDS = Math.max(
-  0.1,
-  (LOADER_REDUCED_MIN_MS - LOADER_FINAL_HOLD_MS) / 1000
-);
+const LOADER_STAGE_COUNT = 12;
+const LOADER_GROWTH_SECONDS = 10;
+const LOADER_FINAL_HOLD_MS = 1600;
 
 const buildGlyphAtlas = (color: string, fontPx: number): GlyphAtlas => {
   const cell = Math.ceil(fontPx * 1.5);
@@ -212,7 +462,7 @@ const buildGlyphAtlases = (palette: Record<LoaderTone, string>): GlyphAtlases =>
   return atlases;
 };
 
-const MOTES: LoaderMote[] = Array.from({ length: 24 }, (_, index) => {
+const MOTES: LoaderMote[] = Array.from({ length: 34 }, (_, index) => {
   const seed = 9000 + index * 7.91;
   const toneRoll = hash(seed + 5);
   return {
@@ -235,10 +485,10 @@ const buildGarden = (width: number, height: number): LoaderGarden => {
   const scale = compact ? 0.92 : medium ? 0.98 : Math.min(1.18, 0.94 + width / 5600);
 
   const layerCounts: [number, number, number] = compact
-    ? [22, 13, 6]
+    ? [25, 14, 7]
     : medium
-      ? [34, 20, 8]
-      : [46, 27, 11];
+      ? [36, 21, 9]
+      : [50, 29, 12];
   const layerSizes: [number, number, number] = [10 * scale, 14 * scale, 20 * scale];
   const heightRanges: Array<[number, number]> = [
     [0.16, 0.38],
@@ -247,13 +497,13 @@ const buildGarden = (width: number, height: number): LoaderGarden => {
   ];
   const startRanges: Array<[number, number]> = [
     [0.0, 0.12],
-    [0.16, 0.28],
-    [0.36, 0.46],
+    [0.14, 0.28],
+    [0.3, 0.42],
   ];
   const spanRanges: Array<[number, number]> = [
-    [0.48, 0.56],
-    [0.46, 0.54],
-    [0.44, 0.52],
+    [0.58, 0.7],
+    [0.5, 0.64],
+    [0.42, 0.58],
   ];
 
   const stemsByLayer: [LoaderStem[], LoaderStem[], LoaderStem[]] = [[], [], []];
@@ -283,41 +533,41 @@ const buildGarden = (width: number, height: number): LoaderGarden => {
         hash(seed + 3) * (spanRanges[layer][1] - spanRanges[layer][0]);
 
       const spec = BLOOM_SPECS[BLOOM_POOL[Math.floor(hash(seed + 11) * BLOOM_POOL.length)]];
-      const bloomSize = [1.52, 1.78, 2.02][layer] + hash(seed + 13) * 0.32;
+      const bloomSize = [1.7, 1.96, 2.24][layer] + hash(seed + 13) * 0.32;
 
       const leafRoll = hash(seed + 14);
       const leafCount =
         layer === 0
-          ? leafRoll > 0.45
-            ? 1
-            : 0
+          ? leafRoll > 0.38
+            ? 2
+            : 1
           : layer === 1
-            ? leafRoll > 0.3
-              ? 2
-              : 1
-            : leafRoll > 0.35
+            ? leafRoll > 0.25
               ? 3
-              : 2;
+              : 2
+            : leafRoll > 0.2
+              ? 4
+              : 3;
       let leafSide: -1 | 1 = hash(seed + 15) > 0.5 ? 1 : -1;
       const leaves: LoaderLeaf[] = [];
       for (let j = 0; j < leafCount; j++) {
-        const spanT = leafCount === 1 ? 0.5 : 0.22 + (j / (leafCount - 1)) * 0.42;
+        const spanT = leafCount === 1 ? 0.5 : 0.18 + (j / (leafCount - 1)) * 0.5;
         const t = clamp01(spanT + (hash(seed + 16 + j) - 0.5) * 0.06);
-        leaves.push({ t: Math.max(0.14, Math.min(0.76, t)), side: leafSide });
+        leaves.push({ t: Math.max(0.12, Math.min(0.8, t)), side: leafSide });
         leafSide = leafSide === 1 ? -1 : 1;
       }
 
       let sideBloom: LoaderSideBloom | null = null;
-      if (layer > 0 && hash(seed + 24) < (layer === 2 ? 0.55 : 0.34)) {
+      if (layer > 0 && hash(seed + 24) < (layer === 2 ? 0.68 : 0.44)) {
         const sideSpec =
           BLOOM_SPECS[BLOOM_POOL[Math.floor(hash(seed + 25) * BLOOM_POOL.length)]];
         sideBloom = {
-          t: 0.56 + hash(seed + 26) * 0.16,
+          t: 0.5 + hash(seed + 26) * 0.2,
           side: hash(seed + 27) > 0.5 ? 1 : -1,
           glyph: sideSpec.glyphs[Math.floor(hash(seed + 28) * sideSpec.glyphs.length)],
           tone: sideSpec.tone,
           size:
-            layer === 2 ? 0.86 + hash(seed + 29) * 0.14 : 0.7 + hash(seed + 29) * 0.12,
+            layer === 2 ? 0.9 + hash(seed + 29) * 0.16 : 0.74 + hash(seed + 29) * 0.14,
           kind: sideSpec.kind,
           accent: sideSpec.accent,
           seed: Math.floor(hash(seed + 30) * 1000),
@@ -330,7 +580,7 @@ const buildGarden = (width: number, height: number): LoaderGarden => {
         layer,
         glyphSize,
         phase: hash(seed + 7) * TAU,
-        speed: 0.55 + hash(seed + 8) * 0.45,
+        speed: 0.8 + hash(seed + 8) * 0.55,
         sway:
           [4.2, 7, 10.5][layer] * (0.7 + hash(seed + 4) * 0.6) * Math.max(0.8, scale),
         lean: (hash(seed + 6) - 0.5) * 0.14,
@@ -350,12 +600,12 @@ const buildGarden = (width: number, height: number): LoaderGarden => {
     }
   }
 
-  const bladeCount = compact ? 30 : medium ? 44 : 58;
+  const bladeCount = compact ? 36 : medium ? 52 : 68;
   const blades: LoaderBlade[] = [];
   for (let i = 0; i < bladeCount; i++) {
     const seed = 7000 + i * 13.7;
     const x = clamp01((i + 0.5 + (hash(seed) - 0.5) * 0.86) / bladeCount);
-    const heightPx = height * (0.035 + hash(seed + 1) * 0.07);
+    const heightPx = height * (0.04 + hash(seed + 1) * 0.08);
     const glyphSize = (7.5 + hash(seed + 2) * 2.5) * Math.max(0.82, scale);
     const glyphCount = Math.max(2, Math.ceil(heightPx / (glyphSize * 1.08)));
     const glyphs = Array.from({ length: glyphCount }, (_, j) => {
@@ -368,7 +618,7 @@ const buildGarden = (width: number, height: number): LoaderGarden => {
       height: heightPx,
       glyphSize,
       phase: hash(seed + 3) * TAU,
-      speed: 0.65 + hash(seed + 4) * 0.5,
+      speed: 0.85 + hash(seed + 4) * 0.5,
       sway: (3 + hash(seed + 5) * 4) * Math.max(0.85, scale),
       lean: (hash(seed + 6) - 0.5) * 0.16,
       start: hash(seed + 7) * 0.18,
@@ -418,66 +668,291 @@ const createSprite = (
   return { canvas, logicalWidth, logicalHeight, minX, minY, maxY, dpr };
 };
 
-// Pre-render each stem and blade once so per-frame motion costs one image blit per plant.
+const stemGlyphSpacing = (stem: LoaderStem) =>
+  Math.max(5.2, Math.min(8.6, stem.glyphSize * 0.56));
+
+interface LeafGeometry {
+  baseX: number;
+  baseY: number;
+  ctrlX: number;
+  ctrlY: number;
+  tipX: number;
+  tipY: number;
+  width: number;
+  cell: number;
+  tone: LoaderTone;
+}
+
+const buildLeafGeometry = (
+  stem: LoaderStem,
+  leaf: LoaderLeaf,
+  spacing: number
+): LeafGeometry => {
+  const variation = hash(stem.glyphSeed + leaf.t * 71.3 + (leaf.side > 0 ? 3.7 : 9.1));
+  const length = stem.glyphSize * (2.3 + stem.layer * 0.22) * (0.88 + variation * 0.26);
+  const baseX = stem.lean * stem.height * Math.pow(leaf.t, 1.65) + leaf.side * spacing * 0.45;
+  const baseY = -stem.height * leaf.t;
+  const ctrlX = baseX + leaf.side * length * 0.26;
+  const ctrlY = baseY - length * (0.58 + variation * 0.08);
+  const tipX = baseX + leaf.side * length * (0.8 + variation * 0.08);
+  const tipY = baseY - length * (0.52 - variation * 0.06);
+  const cell = spacing * 0.82;
+  return {
+    baseX,
+    baseY,
+    ctrlX,
+    ctrlY,
+    tipX,
+    tipY,
+    width: Math.max(cell * 1.45, length * 0.17),
+    cell,
+    tone: stem.tone,
+  };
+};
+
 const buildStemSprite = (
   stem: LoaderStem,
-  palette: Record<LoaderTone, string>,
+  atlases: GlyphAtlases,
   dpr: number
 ): GardenSprite => {
-  const size = stem.glyphSize;
+  const spacing = stemGlyphSpacing(stem);
   const height = stem.height;
-  const segments = Math.max(2, Math.ceil(height / (size * 1.04)));
-  const pattern = STEM_PATTERNS[stem.layer];
-  const margin = size * 1.25;
   const xAt = (t: number) => stem.lean * height * Math.pow(t, 1.65);
+  const margin = spacing * 1.25;
+  const leafGeoms = stem.leaves.map((leaf) => buildLeafGeometry(stem, leaf, spacing));
 
   let minX = Math.min(0, stem.lean * height) - margin;
   let maxX = Math.max(0, stem.lean * height) + margin;
-  for (const leaf of stem.leaves) {
-    const lx = xAt(leaf.t) + leaf.side * size * 0.64;
-    minX = Math.min(minX, lx - margin);
-    maxX = Math.max(maxX, lx + margin);
-  }
-  if (stem.sideBloom) {
-    const side = stem.sideBloom;
-    const bx = xAt(side.t) + side.side * size * 2.35 * 0.55;
-    minX = Math.min(minX, bx - margin);
-    maxX = Math.max(maxX, bx + margin);
+  let minY = -height - spacing - 2;
+  let maxY = spacing + 2;
+  for (const leaf of leafGeoms) {
+    minX = Math.min(minX, leaf.baseX - leaf.width, leaf.ctrlX - leaf.width, leaf.tipX - leaf.width);
+    maxX = Math.max(maxX, leaf.baseX + leaf.width, leaf.ctrlX + leaf.width, leaf.tipX + leaf.width);
+    minY = Math.min(minY, leaf.baseY - leaf.width, leaf.ctrlY - leaf.width, leaf.tipY - leaf.width);
+    maxY = Math.max(maxY, leaf.baseY + leaf.width, leaf.ctrlY + leaf.width, leaf.tipY + leaf.width);
   }
 
   return createSprite(
     {
       minX: Math.floor(minX - 2),
       maxX: Math.ceil(maxX + 2),
-      minY: Math.floor(-height - size - 2),
-      maxY: Math.ceil(size + 2),
+      minY: Math.floor(minY - 2),
+      maxY: Math.ceil(maxY + 2),
     },
     dpr,
     (ctx) => {
-      ctx.font = fontFor(size);
-      ctx.fillStyle = palette[stem.tone];
+      const segments = Math.max(2, Math.ceil(height / spacing));
+      const stemAtlas = atlases[stem.tone];
+      const columnOffsets =
+        stem.layer === 0
+          ? [0]
+          : stem.layer === 1
+            ? [-spacing * 0.43, spacing * 0.43]
+            : [-spacing * 0.52, 0, spacing * 0.52];
+
       for (let i = 0; i < segments; i++) {
         const t = (i + 0.55) / segments;
-        ctx.globalAlpha = 0.58 + 0.42 * t;
-        ctx.fillText(
-          pattern[(i + stem.glyphSeed) % pattern.length],
-          xAt(t),
-          -height * t
-        );
+        const x = xAt(t);
+        const y = -height * t;
+        const lean = stem.lean * 1.65 * Math.pow(t, 0.65);
+        const riseAlpha = 0.62 + 0.38 * t;
+
+        for (let c = 0; c < columnOffsets.length; c++) {
+          const isEdge = columnOffsets.length === 1 || c === 0 || c === columnOffsets.length - 1;
+          const roll = hash(stem.glyphSeed + i * 3.71 + c * 11.9 + 0.4);
+          let mark: string;
+          if (Math.abs(lean) > 0.13 && isEdge && roll > 0.28) {
+            mark = slopeGlyph(1, -lean);
+          } else if (isEdge) {
+            mark = ['|', ':', ';', '|', '.', ':'][Math.floor(roll * 6)];
+          } else {
+            mark = ['|', '|', ':', '!', ';', ':'][Math.floor(roll * 6)];
+          }
+          stampAtlasGlyph(
+            ctx,
+            stemAtlas,
+            mark,
+            x + columnOffsets[c],
+            y,
+            spacing * (0.95 + 0.09 * roll),
+            riseAlpha * (isEdge ? 0.8 + 0.15 * roll : 0.94 + 0.06 * roll)
+          );
+        }
       }
 
-      const stemAlpha = STEM_ALPHAS[stem.layer];
-      ctx.fillStyle = palette.mint;
-      ctx.globalAlpha = Math.min(1, stemAlpha * 1.15) / stemAlpha;
-      for (const leaf of stem.leaves) {
-        ctx.fillText(
-          leaf.side < 0 ? '\\' : '/',
-          xAt(leaf.t) + leaf.side * size * 0.64,
-          -height * leaf.t + size * 0.02
-        );
+      for (let li = 0; li < leafGeoms.length; li++) {
+        const leaf = leafGeoms[li];
+        const leafAtlas = atlases[leaf.tone];
+        const chord = Math.hypot(leaf.tipX - leaf.baseX, leaf.tipY - leaf.baseY);
+        const rows = Math.max(3, Math.round(chord / (leaf.cell * 0.84)));
+        const rowSeed = stem.glyphSeed + li * 29.3;
+
+        for (let row = 0; row < rows; row++) {
+          const u = (row + 0.5) / rows;
+          const inv = 1 - u;
+          const px = inv * inv * leaf.baseX + 2 * inv * u * leaf.ctrlX + u * u * leaf.tipX;
+          const py = inv * inv * leaf.baseY + 2 * inv * u * leaf.ctrlY + u * u * leaf.tipY;
+          const dx = 2 * inv * (leaf.ctrlX - leaf.baseX) + 2 * u * (leaf.tipX - leaf.ctrlX);
+          const dy = 2 * inv * (leaf.ctrlY - leaf.baseY) + 2 * u * (leaf.tipY - leaf.ctrlY);
+          const tangentLength = Math.hypot(dx, dy) || 1;
+          const tx = dx / tangentLength;
+          const ty = dy / tangentLength;
+          const nx = -ty;
+          const ny = tx;
+          const halfWidth = leaf.width * Math.pow(Math.max(0, Math.sin(Math.PI * u)), 0.72);
+          if (halfWidth < leaf.cell * 0.3) continue;
+          const riseAlpha = 0.68 + 0.32 * u;
+          const rollBase = hash(rowSeed + row * 7.31);
+
+          for (const sideSign of [-1, 1] as const) {
+            const edgeX = px + nx * sideSign * halfWidth * 0.92;
+            const edgeY = py + ny * sideSign * halfWidth * 0.92;
+            stampAtlasGlyph(
+              ctx,
+              leafAtlas,
+              edgeX >= px ? ')' : '(',
+              edgeX,
+              edgeY,
+              leaf.cell * 0.94,
+              riseAlpha * (0.86 + 0.12 * rollBase)
+            );
+          }
+
+          stampAtlasGlyph(
+            ctx,
+            leafAtlas,
+            slopeGlyph(tx, ty),
+            px,
+            py,
+            leaf.cell * 0.98,
+            riseAlpha * 0.95
+          );
+
+          const interiorCols = Math.floor((halfWidth - leaf.cell * 0.35) / (leaf.cell * 0.82));
+          for (let m = 1; m <= interiorCols; m++) {
+            const lateral = m * leaf.cell * 0.82;
+            const edgeRatio = lateral / Math.max(0.001, halfWidth);
+            if (edgeRatio > 0.94) continue;
+            for (const sideSign of [-1, 1] as const) {
+              const roll = hash(
+                rowSeed + row * 13.7 + m * 4.1 + (sideSign > 0 ? 1.9 : 7.3) + rollBase * 3.1
+              );
+              const mark = densityGlyph(0.22 + 0.32 * (1 - edgeRatio) + 0.05 * roll, roll);
+              stampAtlasGlyph(
+                ctx,
+                leafAtlas,
+                mark,
+                px + nx * sideSign * lateral,
+                py + ny * sideSign * lateral,
+                leaf.cell * 0.88,
+                riseAlpha * (0.82 + 0.15 * roll)
+              );
+            }
+          }
+        }
       }
     }
   );
+};
+
+const SPRAY_FLORETS: Array<[number, number, number]> = [
+  [0, -0.92, 0.5],
+  [-0.64, -0.5, 0.44],
+  [0.65, -0.48, 0.46],
+  [-1.02, 0.02, 0.38],
+  [1.04, 0.04, 0.4],
+  [-0.72, 0.4, 0.34],
+  [0.74, 0.4, 0.34],
+  [-0.36, -0.14, 0.47],
+  [0.38, -0.16, 0.46],
+  [0.02, 0.15, 0.52],
+];
+
+const paintSprayBloom = (
+  ctx: CanvasRenderingContext2D,
+  atlases: GlyphAtlases,
+  s: number,
+  glyph: string,
+  tone: LoaderTone,
+  accent: LoaderTone,
+  seed: number
+) => {
+  const cell = Math.max(4, s * 0.162);
+  const hubX = 0;
+  const hubY = s * 0.84;
+  const twigSeed = seed + 41.3;
+
+  for (let i = 0; i < SPRAY_FLORETS.length; i++) {
+    const [offsetX, offsetY] = SPRAY_FLORETS[i];
+    const fx = offsetX * s * 1.05;
+    const fy = offsetY * s * 1.05;
+    const dx = fx - hubX;
+    const dy = fy - hubY;
+    const dist = Math.hypot(dx, dy) || 1;
+    const steps = Math.max(2, Math.round(dist / (cell * 0.95)));
+    const bend = (hash(twigSeed + i * 3.7) - 0.5) * s * 0.18;
+    const perpX = -dy / dist;
+    const perpY = dx / dist;
+
+    for (let k = 0; k < steps; k++) {
+      const t = (k + 0.55) / steps;
+      if (t > 0.84) continue;
+      const arc = Math.sin(t * Math.PI) * bend;
+      const px = hubX + dx * t + perpX * arc;
+      const py = hubY + dy * t + perpY * arc;
+      const roll = hash(twigSeed + i * 7.13 + k * 2.71);
+      let mark = slopeGlyph(dx, dy);
+      if (Math.abs(dy) > Math.abs(dx) * 1.5 && roll > 0.55) {
+        mark = roll > 0.8 ? ':' : ';';
+      }
+      stampAtlasGlyph(
+        ctx,
+        atlases[tone],
+        mark,
+        px,
+        py,
+        cell * 0.95,
+        0.58 + 0.3 * roll
+      );
+      if (k % 4 === 2 && roll > 0.38) {
+        const side = roll > 0.69 ? 1 : -1;
+        stampAtlasGlyph(
+          ctx,
+          atlases[tone],
+          roll > 0.52 ? ',' : "'",
+          px + perpX * side * cell * 1.08,
+          py + perpY * side * cell * 1.08,
+          cell * 0.8,
+          0.62
+        );
+      }
+    }
+  }
+
+  for (let i = 0; i < SPRAY_FLORETS.length; i++) {
+    const [offsetX, offsetY, floretSize] = SPRAY_FLORETS[i];
+    const floretRadius = floretSize * s * 1.1;
+    const rotation = hash(seed + i * 23.7 + 2.2) * TAU;
+    drawRosette(
+      ctx,
+      atlases,
+      offsetX * s * 1.05,
+      offsetY * s * 1.05,
+      floretRadius,
+      Math.max(3.8, cell * 0.92),
+      tone,
+      accent,
+      {
+        petalCount: 5 + (i % 2),
+        layers: floretRadius >= 0.42 * s ? 2 : 1,
+        pointed: i % 3 === 0,
+        rotation,
+        alpha: 0.96,
+        seed: seed + i * 19.3,
+        centerGlyph: glyph,
+      }
+    );
+  }
 };
 
 const buildBloomSprite = (
@@ -487,223 +962,108 @@ const buildBloomSprite = (
   accent: LoaderTone,
   size: number,
   seed: number,
-  palette: Record<LoaderTone, string>,
+  atlases: GlyphAtlases,
   dpr: number
 ): GardenSprite => {
   const s = Math.max(8, size);
-  const half = Math.ceil(s * (kind === 'spray' ? 1.65 : 1.5)) + 2;
+  const half = Math.ceil(s * 1.66) + 2;
   const rand = (offset: number) => hash(seed + offset * 13.37);
 
   return createSprite(
     { minX: -half, maxX: half, minY: -half, maxY: half },
     dpr,
     (ctx) => {
-      const paint = (
-        mark: string,
-        x: number,
-        y: number,
-        fontPx: number,
-        alpha: number,
-        color: LoaderTone,
-        rotation = 0,
-        stretchX = 1,
-        stretchY = 1
-      ) => {
-        ctx.save();
-        ctx.translate(x, y);
-        if (rotation !== 0) ctx.rotate(rotation);
-        if (stretchX !== 1 || stretchY !== 1) ctx.scale(stretchX, stretchY);
-        ctx.globalAlpha = alpha;
-        ctx.font = fontFor(fontPx);
-        ctx.fillStyle = palette[color];
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(mark, 0, 0);
-        ctx.restore();
-      };
-
-      const sparkles = (count: number) => {
-        for (let i = 0; i < count; i++) {
-          const angle = rand(50 + i * 4) * TAU;
-          const radius = s * (1.02 + rand(51 + i * 4) * 0.3);
-          const dot = i % 2 === 0;
-          paint(
-            dot ? '✦' : '·',
-            Math.cos(angle) * radius,
-            Math.sin(angle) * radius,
-            s * (dot ? 0.3 : 0.5),
-            0.32 + rand(52 + i * 4) * 0.2,
-            accent,
-            angle,
-            dot ? 1 : 1.8,
-            dot ? 1 : 0.7
-          );
-        }
-      };
-
-      const petal = (
-        x: number,
-        y: number,
-        rx: number,
-        ry: number,
-        angle: number,
-        alpha: number
-      ) => {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(angle);
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = palette[tone];
-        ctx.beginPath();
-        ctx.ellipse(0, 0, rx, ry, 0, 0, TAU);
-        ctx.fill();
-        ctx.restore();
-      };
-
-      const stamen = (
-        x: number,
-        y: number,
-        radius: number,
-        alpha: number,
-        color: LoaderTone = accent
-      ) => {
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = palette[color];
-        ctx.beginPath();
-        ctx.arc(x, y, radius, 0, TAU);
-        ctx.fill();
-        ctx.restore();
-      };
-
       if (kind === 'spray') {
-        const florets: Array<[number, number, number]> = [
-          [-0.62, 0.18, 0.52],
-          [0.52, 0.3, 0.46],
-          [-0.25, -0.42, 0.56],
-          [0.28, -0.48, 0.5],
-          [0.05, 0.5, 0.44],
-          [0.0, -0.02, 0.68],
-        ];
-        for (let i = 0; i < florets.length; i++) {
-          const [offsetX, offsetY, scale] = florets[i];
-          const fx = (offsetX + (rand(100 + i * 6) - 0.5) * 0.18) * s;
-          const fy = (offsetY + (rand(101 + i * 6) - 0.5) * 0.18) * s;
-          const fs = s * scale;
-          for (let petalIndex = 0; petalIndex < 5; petalIndex++) {
-            const angle = (petalIndex / 5) * TAU + rand(110 + i * 6 + petalIndex) * 0.45;
-            petal(
-              fx + Math.cos(angle) * fs * 0.2,
-              fy + Math.sin(angle) * fs * 0.2,
-              fs * 0.24,
-              fs * 0.11,
-              angle,
-              0.5 + rand(115 + i * 6 + petalIndex) * 0.16
-            );
-          }
-          stamen(fx, fy, fs * 0.1, 0.92);
-          if (i === florets.length - 1) {
-            paint(glyph, fx, fy, fs * 0.52, 0.55, tone);
-          }
-        }
-        sparkles(3);
+        paintSprayBloom(ctx, atlases, s, glyph, tone, accent, seed);
         return;
       }
-
-      if (kind === 'star') {
-        const outerPetals = 10;
-        for (let i = 0; i < outerPetals; i++) {
-          const angle = (i / outerPetals) * TAU + (rand(2 + i) - 0.5) * 0.12;
-          petal(
-            Math.cos(angle) * s * 0.36,
-            Math.sin(angle) * s * 0.36,
-            s * 0.3,
-            s * (0.065 + rand(20 + i) * 0.02),
-            angle,
-            0.55 + rand(20 + i) * 0.16
-          );
-        }
-        for (let i = 0; i < 7; i++) {
-          const angle = (i / 7) * TAU + 0.24 + (rand(30 + i) - 0.5) * 0.12;
-          petal(
-            Math.cos(angle) * s * 0.2,
-            Math.sin(angle) * s * 0.2,
-            s * 0.17,
-            s * 0.05,
-            angle,
-            0.78
-          );
-        }
-        paint(glyph, 0, 0, s * 0.8, 0.94, tone);
-        for (let i = 0; i < 8; i++) {
-          const angle = (i / 8) * TAU + rand(40 + i) * 0.25;
-          stamen(Math.cos(angle) * s * 0.24, Math.sin(angle) * s * 0.24, s * 0.04, 0.95);
-        }
-        stamen(0, 0, s * 0.1, 1);
-        sparkles(3);
-        return;
-      }
-
-      const outerPetals = 7;
-      for (let i = 0; i < outerPetals; i++) {
-        const angle = (i / outerPetals) * TAU + rand(60 + i) * 0.2;
-        petal(
-          Math.cos(angle) * s * 0.42,
-          Math.sin(angle) * s * 0.42,
-          s * 0.32,
-          s * (0.16 + rand(70 + i) * 0.04),
-          angle,
-          0.4 + rand(75 + i) * 0.12
-        );
-      }
-      for (let i = 0; i < 5; i++) {
-        const angle = (i / 5) * TAU + 0.4 + rand(80 + i) * 0.2;
-        petal(
-          Math.cos(angle) * s * 0.24,
-          Math.sin(angle) * s * 0.24,
-          s * 0.22,
-          s * 0.12,
-          angle,
-          0.68
-        );
-      }
-      paint(glyph, 0, 0, s * 0.94, 0.96, tone);
-      for (let i = 0; i < 6; i++) {
-        const angle = (i / 6) * TAU + rand(95 + i) * 0.25;
-        stamen(Math.cos(angle) * s * 0.23, Math.sin(angle) * s * 0.23, s * 0.04, 0.9);
-      }
-      stamen(0, 0, s * 0.1, 0.98);
-      sparkles(3);
+      const star = kind === 'star';
+      const petalCount = (star ? 6 : 7) + Math.floor(rand(1) * 3);
+      const cell = Math.max(4.3, s * 0.185);
+      drawRosette(ctx, atlases, 0, 0, s * (star ? 1.5 : 1.46), cell, tone, accent, {
+        petalCount,
+        layers: star ? 2 : 3,
+        pointed: star,
+        rotation: rand(2) * TAU,
+        alpha: 0.98,
+        seed,
+        centerGlyph: glyph,
+      });
     }
   );
 };
 
 const buildBladeSprite = (
   blade: LoaderBlade,
-  palette: Record<LoaderTone, string>,
+  atlases: GlyphAtlases,
   dpr: number
 ): GardenSprite => {
-  const size = blade.glyphSize;
-  const height = blade.height;
-  const total = blade.glyphs.length;
-  const margin = size * 1.25;
-  const xAt = (t: number) => blade.lean * height * Math.pow(t, 1.7);
+  const cell = Math.max(4.2, Math.min(6.6, blade.glyphSize * 0.62));
+  const margin = cell * 1.5;
+  const spread = cell * 1.45;
+  const seed = blade.phase * 5.7 + blade.x * 91.3 + blade.height * 0.13;
+  const xAt = (t: number) => blade.lean * blade.height * Math.pow(t, 1.7);
+  const stemCount = 2 + Math.floor(hash(seed + 1.3) * 3);
+  const minX = Math.min(-spread - margin, xAt(1) - spread - margin);
+  const maxX = Math.max(spread + margin, xAt(1) + spread + margin);
 
   return createSprite(
     {
-      minX: Math.floor(Math.min(0, blade.lean * height) - margin - 2),
-      maxX: Math.ceil(Math.max(0, blade.lean * height) + margin + 2),
-      minY: Math.floor(-height - size - 2),
-      maxY: Math.ceil(size + 2),
+      minX: Math.floor(minX - 2),
+      maxX: Math.ceil(maxX + 2),
+      minY: Math.floor(-blade.height - margin - 2),
+      maxY: Math.ceil(margin + 2),
     },
     dpr,
     (ctx) => {
-      ctx.font = fontFor(size);
-      ctx.fillStyle = palette[blade.tone];
-      for (let i = 0; i < total; i++) {
-        const t = (i + 0.55) / total;
-        ctx.globalAlpha = 0.5 + 0.5 * t;
-        ctx.fillText(blade.glyphs[i], xAt(t), -height * t);
+      const atlas = atlases[blade.tone];
+      for (let sIdx = 0; sIdx < stemCount; sIdx++) {
+        const stemRoll = (offset: number) => hash(seed + sIdx * 11.7 + offset * 3.31);
+        const baseOffset = (sIdx - (stemCount - 1) / 2) * spread * (0.7 + 0.5 * stemRoll(1));
+        const stemHeight = blade.height * (0.66 + 0.34 * stemRoll(2));
+        const stemLean = blade.lean * (0.7 + 0.5 * stemRoll(3)) + (stemRoll(4) - 0.5) * 0.24;
+        const steps = Math.max(2, Math.ceil(stemHeight / (cell * 0.95)));
+        const tipMark = sIdx % 3 === 0 ? ',' : sIdx % 3 === 1 ? "'" : ';';
+
+        for (let k = 0; k < steps; k++) {
+          const t = (k + 0.5) / steps;
+          const x = baseOffset + stemLean * stemHeight * Math.pow(t, 1.6);
+          const y = -stemHeight * t;
+          const lean = stemLean * 1.6 * Math.pow(t, 0.6);
+          const roll = hash(seed + sIdx * 17.3 + k * 2.71);
+          let mark: string;
+          if (k === steps - 1) {
+            mark = roll > 0.55 ? tipMark : roll > 0.25 ? '*' : '+';
+          } else if (Math.abs(lean) > 0.2 && roll > 0.25) {
+            mark = slopeGlyph(1, -lean);
+          } else {
+            mark = roll < 0.38 ? '|' : roll < 0.6 ? ':' : roll < 0.76 ? ';' : roll < 0.9 ? '.' : '!';
+          }
+          stampAtlasGlyph(
+            ctx,
+            atlas,
+            mark,
+            x,
+            y,
+            cell * (0.94 + 0.1 * roll),
+            (0.58 + 0.42 * t) * (0.8 + 0.2 * roll)
+          );
+
+          if (k === steps - 1 && sIdx % 2 === 1) {
+            stampAtlasGlyph(ctx, atlas, '·', x - cell * 0.82, y + cell * 0.52, cell * 0.76, 0.7);
+            stampAtlasGlyph(ctx, atlas, ':', x + cell * 0.78, y + cell * 0.78, cell * 0.76, 0.68);
+          }
+        }
+
+        stampAtlasGlyph(
+          ctx,
+          atlas,
+          sIdx % 2 === 0 ? '.' : ',',
+          baseOffset - spread * 0.62,
+          -cell * 0.15,
+          cell * 0.78,
+          0.5
+        );
       }
     }
   );
@@ -720,31 +1080,22 @@ interface GardenSpriteBundle {
 const GARDEN_SPRITE_CACHE = new Map<string, GardenSpriteBundle>();
 
 export const SiteLoader: React.FC<SiteLoaderProps> = ({
-  loaded,
-  total,
   locale,
   isDark,
   onRevealComplete,
 }) => {
   const copy = UI_COPY[locale].loader;
-  const safeTotal = Math.max(1, total);
-  const safeLoaded = Math.max(0, Math.min(loaded, safeTotal));
-  const progress = safeLoaded / safeTotal;
 
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const targetRef = useRef(progress);
   const shownRef = useRef(0);
   const displayPercentRef = useRef(0);
   const [displayPercent, setDisplayPercent] = useState(0);
   const timeRef = useRef(0.6);
   const onRevealCompleteRef = useRef(onRevealComplete);
-  const mountedAtRef = useRef<number>(
-    typeof performance !== 'undefined' ? performance.now() : 0
-  );
   const displayedStage = Math.min(
-    safeTotal,
-    Math.max(1, Math.ceil((displayPercent / 100) * safeTotal))
+    LOADER_STAGE_COUNT,
+    Math.max(1, Math.ceil((displayPercent / 100) * LOADER_STAGE_COUNT))
   );
 
   const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
@@ -766,10 +1117,6 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
   }, [onRevealComplete]);
 
   useEffect(() => {
-    targetRef.current = progress;
-  }, [progress]);
-
-  useEffect(() => {
     const canvas = canvasRef.current;
     const root = rootRef.current;
     if (!canvas || !root) return;
@@ -779,25 +1126,18 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
     const palette = PALETTES[isDark ? 'dark' : 'light'];
     const atlases = buildGlyphAtlases(palette);
     const stemAlphas = STEM_ALPHAS;
-    const bloomAlphas = [0.58, 0.8, 0.96];
-    const bladeAlpha = isDark ? 0.34 : 0.3;
+    const bloomAlphas = [0.68, 0.88, 1];
+    const bladeAlpha = isDark ? 0.54 : 0.46;
 
-    const drawGlyph = (glyph: string, x: number, y: number, size: number, tone: LoaderTone) => {
-      const atlas = atlases[tone];
-      const index = atlas.index.get(glyph);
-      if (index === undefined) return;
-      const dest = atlas.cell * (size / atlas.font);
-      ctx.drawImage(
-        atlas.canvas,
-        index * atlas.cell,
-        0,
-        atlas.cell,
-        atlas.cell,
-        x - dest * 0.5,
-        y - dest * 0.5,
-        dest,
-        dest
-      );
+    const drawGlyph = (
+      glyph: string,
+      x: number,
+      y: number,
+      cell: number,
+      tone: LoaderTone,
+      alpha = 1
+    ) => {
+      stampAtlasGlyph(ctx, atlases[tone], glyph, x, y, cell, alpha);
     };
 
     let width = 0;
@@ -811,6 +1151,8 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
     let bladeSprites = new Map<LoaderBlade, GardenSprite>();
     let groundGradient: CanvasGradient | null = null;
     let rafId = 0;
+    let buildTimer = 0;
+    let buildToken = 0;
     let lastTs = performance.now();
     let disposed = false;
 
@@ -858,6 +1200,11 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       const cacheKey = `${isDark ? 'd' : 'l'}:${width}x${height}@${dpr}`;
+      if (buildTimer) {
+        window.cancelAnimationFrame(buildTimer);
+        buildTimer = 0;
+      }
+      buildToken += 1;
       const cached = GARDEN_SPRITE_CACHE.get(cacheKey);
       if (cached) {
         garden = cached.garden;
@@ -870,24 +1217,55 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
         stemSprites = new Map();
         bloomSprites = new Map();
         sideBloomSprites = new Map();
+        bladeSprites = new Map();
+        const token = buildToken;
+        type BuildJob =
+          | { kind: 'blade'; blade: LoaderBlade }
+          | { kind: 'stem'; stem: LoaderStem }
+          | { kind: 'bloom'; stem: LoaderStem }
+          | { kind: 'sideBloom'; stem: LoaderStem };
+        const jobs: BuildJob[] = [];
+        for (const blade of garden.blades) jobs.push({ kind: 'blade', blade });
         for (const layerStems of garden.stemsByLayer) {
           for (const stem of layerStems) {
-            stemSprites.set(stem, buildStemSprite(stem, palette, dpr));
-            bloomSprites.set(
-              stem,
-              buildBloomSprite(
-                stem.bloomKind,
-                stem.bloomGlyph,
-                stem.bloomTone,
-                stem.bloomAccent,
-                stem.glyphSize * stem.bloomSize,
-                stem.bloomSeed,
-                palette,
-                dpr
-              )
-            );
-            if (stem.sideBloom) {
-              const side = stem.sideBloom;
+            jobs.push({ kind: 'stem', stem }, { kind: 'bloom', stem });
+            if (stem.sideBloom) jobs.push({ kind: 'sideBloom', stem });
+          }
+        }
+        let jobIndex = 0;
+        const processBuildQueue = () => {
+          if (disposed || token !== buildToken) return;
+          const started = performance.now();
+          while (jobIndex < jobs.length && performance.now() - started < 3) {
+            const job = jobs[jobIndex];
+            jobIndex += 1;
+            if (job.kind === 'blade') {
+              bladeSprites.set(job.blade, buildBladeSprite(job.blade, atlases, dpr));
+              continue;
+            }
+            const stem = job.stem;
+            if (job.kind === 'stem') {
+              stemSprites.set(stem, buildStemSprite(stem, atlases, dpr));
+              continue;
+            }
+            if (job.kind === 'bloom') {
+              bloomSprites.set(
+                stem,
+                buildBloomSprite(
+                  stem.bloomKind,
+                  stem.bloomGlyph,
+                  stem.bloomTone,
+                  stem.bloomAccent,
+                  stem.glyphSize * stem.bloomSize,
+                  stem.bloomSeed,
+                  atlases,
+                  dpr
+                )
+              );
+              continue;
+            }
+            const side = stem.sideBloom;
+            if (side) {
               sideBloomSprites.set(
                 stem,
                 buildBloomSprite(
@@ -897,28 +1275,30 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
                   side.accent,
                   stem.glyphSize * side.size,
                   side.seed,
-                  palette,
+                  atlases,
                   dpr
                 )
               );
             }
           }
-        }
-        bladeSprites = new Map();
-        for (const blade of garden.blades) {
-          bladeSprites.set(blade, buildBladeSprite(blade, palette, dpr));
-        }
-        GARDEN_SPRITE_CACHE.set(cacheKey, {
-          garden,
-          stemSprites,
-          bloomSprites,
-          sideBloomSprites,
-          bladeSprites,
-        });
-        if (GARDEN_SPRITE_CACHE.size > 2) {
-          const oldest = GARDEN_SPRITE_CACHE.keys().next().value;
-          if (oldest !== undefined) GARDEN_SPRITE_CACHE.delete(oldest);
-        }
+          if (jobIndex < jobs.length) {
+            buildTimer = window.requestAnimationFrame(processBuildQueue);
+            return;
+          }
+          buildTimer = 0;
+          GARDEN_SPRITE_CACHE.set(cacheKey, {
+            garden,
+            stemSprites,
+            bloomSprites,
+            sideBloomSprites,
+            bladeSprites,
+          });
+          if (GARDEN_SPRITE_CACHE.size > 2) {
+            const oldest = GARDEN_SPRITE_CACHE.keys().next().value;
+            if (oldest !== undefined) GARDEN_SPRITE_CACHE.delete(oldest);
+          }
+        };
+        buildTimer = window.requestAnimationFrame(processBuildQueue);
       }
 
       const gradient = ctx.createLinearGradient(0, height * 0.62, 0, height);
@@ -932,9 +1312,10 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
       groundGradient = gradient;
     };
 
-    const drawScene = (time: number, staticMode: boolean) => {
+    const drawScene = (time: number) => {
       if (width <= 0 || height <= 0) return;
-      const shown = staticMode ? 1 : shownRef.current;
+      const shown = shownRef.current;
+      const motionScale = reducedMotion ? 0.45 : 1;
 
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -954,8 +1335,9 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
         const raw = clamp01((shown - blade.start) / blade.span);
         const local = 0.42 + 0.58 * easeOutCubic(raw);
         const wind =
-          Math.sin(time * blade.speed + blade.phase + blade.x * 3.1) * blade.sway +
-          Math.sin(time * blade.speed * 0.5 + blade.phase * 1.4) * blade.sway * 0.35;
+          (Math.sin(time * blade.speed + blade.phase + blade.x * 3.1) * blade.sway +
+            Math.sin(time * blade.speed * 0.5 + blade.phase * 1.4) * blade.sway * 0.35) *
+          motionScale;
         const baseX = blade.x * width;
         const baseY = height + blade.glyphSize * 0.4;
         const gust = wind * Math.pow(local, 0.7);
@@ -984,8 +1366,9 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
 
           const size = stem.glyphSize;
           const wind =
-            Math.sin(time * stem.speed + stem.phase + stem.x * 2.6) * stem.sway +
-            Math.sin(time * stem.speed * 0.47 + stem.phase * 1.7) * stem.sway * 0.34;
+            (Math.sin(time * stem.speed + stem.phase + stem.x * 2.6) * stem.sway +
+              Math.sin(time * stem.speed * 0.47 + stem.phase * 1.7) * stem.sway * 0.34) *
+            motionScale;
           const baseX = stem.x * width;
           const baseY = height + size * 0.45;
           const gust = wind * Math.pow(local, 0.65);
@@ -1003,23 +1386,29 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
 
           const side = stem.sideBloom;
           if (side && local > side.t + 0.01) {
-            const grow = easeOutCubic(clamp01((local - side.t) / 0.3));
+            const sideProgress = clamp01((local - side.t) / 0.42);
+            const grow = smoothstep(0, 1, sideProgress);
             const attachX = pointX(side.t);
             const attachY = pointY(side.t);
             const tipX = attachX + side.side * size * 2.35 * grow;
             const tipY = attachY - size * 1.38 * grow;
-            ctx.globalAlpha = stemAlpha * 0.95 * grow;
-            drawGlyph(
-              side.side < 0 ? '\\' : '/',
-              attachX + (tipX - attachX) * 0.55,
-              attachY + (tipY - attachY) * 0.55,
-              size,
-              stem.tone
-            );
-            const sideAlpha = clamp01((local - side.t - 0.06) / 0.22) * (0.55 + 0.45 * grow);
+            const branchCell = Math.max(5.2, stemGlyphSpacing(stem) * 1.04);
+            const branchMark = slopeGlyph(tipX - attachX, tipY - attachY);
+            for (let step = 1; step <= 3; step++) {
+              const portion = step / 4;
+              drawGlyph(
+                branchMark,
+                attachX + (tipX - attachX) * portion,
+                attachY + (tipY - attachY) * portion,
+                branchCell,
+                stem.tone,
+                stemAlpha * grow * (0.56 + step * 0.1)
+              );
+            }
+            const sideAlpha = sideProgress * (0.35 + 0.65 * grow);
             const sideSprite = sideBloomSprites.get(stem);
             if (sideAlpha > 0.01 && sideSprite) {
-              const sideScale = 0.74 + 0.26 * grow;
+              const sideScale = 0.2 + 0.8 * grow;
               ctx.globalAlpha = Math.min(1, bloomAlpha * sideAlpha * 1.15);
               ctx.drawImage(
                 sideSprite.canvas,
@@ -1034,21 +1423,55 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
           if (local > 0.1) {
             const topX = pointX(local);
             const topY = pointY(local);
-            const bloom = smoothstep(0.68, 0.985, local);
+            const bloom = smoothstep(0.46, 0.99, local);
 
             if (bloom < 0.995) {
               const budAlpha = clamp01(local / 0.2) * (1 - bloom);
               if (budAlpha > 0.015) {
-                ctx.globalAlpha = bloomAlpha * 0.62 * budAlpha;
-                drawGlyph(local < 0.4 ? '·' : 'o', topX, topY, size * 0.94, stem.bloomTone);
+                const budCell = Math.max(6, stemGlyphSpacing(stem) * 1.18);
+                if (local < 0.32) {
+                  drawGlyph(
+                    local < 0.22 ? ':' : 'o',
+                    topX,
+                    topY,
+                    budCell,
+                    stem.bloomTone,
+                    bloomAlpha * 0.72 * budAlpha
+                  );
+                } else {
+                  drawGlyph(
+                    '(',
+                    topX - budCell * 0.62,
+                    topY + budCell * 0.1,
+                    budCell,
+                    stem.tone,
+                    bloomAlpha * 0.8 * budAlpha
+                  );
+                  drawGlyph(
+                    '*',
+                    topX,
+                    topY,
+                    budCell * 1.02,
+                    stem.bloomTone,
+                    bloomAlpha * 0.92 * budAlpha
+                  );
+                  drawGlyph(
+                    ')',
+                    topX + budCell * 0.62,
+                    topY + budCell * 0.1,
+                    budCell,
+                    stem.tone,
+                    bloomAlpha * 0.8 * budAlpha
+                  );
+                }
               }
             }
 
             if (bloom > 0.01) {
               const bloomSprite = bloomSprites.get(stem);
               if (bloomSprite) {
-                const bloomScale = 0.72 + 0.28 * bloom;
-                ctx.globalAlpha = Math.min(1, bloomAlpha * bloom * 1.08);
+                const bloomScale = 0.18 + 0.82 * bloom;
+                ctx.globalAlpha = Math.min(1, bloomAlpha * (0.25 + 0.75 * bloom) * 1.05);
                 ctx.drawImage(
                   bloomSprite.canvas,
                   topX + bloomSprite.minX * bloomScale,
@@ -1063,14 +1486,20 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
       }
 
       // Drifting pollen motes add a soft, continuous layer of motion.
-      const moteSize = 9.5 * Math.max(0.85, Math.min(1.2, width / 1500));
+      const moteSize = 8.5 * Math.max(0.85, Math.min(1.2, width / 1500));
       for (const mote of MOTES) {
         const yRaw = (mote.y - time * mote.rise) % 1;
         const y = (yRaw < 0 ? yRaw + 1 : yRaw) * height;
         const xRaw = mote.x + Math.sin(time * mote.wobble + mote.phase) * 0.018;
         const x = (((xRaw % 1) + 1) % 1) * width;
-        ctx.globalAlpha = mote.alpha * (0.72 + 0.28 * Math.sin(time * 0.8 + mote.phase));
-        drawGlyph(mote.glyph, x, y, moteSize, mote.tone);
+        drawGlyph(
+          mote.glyph,
+          x,
+          y,
+          moteSize,
+          mote.tone,
+          mote.alpha * (0.72 + 0.28 * Math.sin(time * 0.8 + mote.phase))
+        );
       }
 
       ctx.globalAlpha = 1;
@@ -1086,58 +1515,46 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
 
     const observer = new ResizeObserver(() => {
       resize();
-      drawScene(reducedMotion ? 0.8 : timeRef.current, reducedMotion);
+      drawScene(timeRef.current);
     });
 
     resize();
     observer.observe(root);
-    drawScene(reducedMotion ? 0.8 : timeRef.current, reducedMotion);
+    drawScene(timeRef.current);
 
-    let fullShownAt: number | null = null;
+    let holdMs = 0;
     let completed = false;
-    const revealSeconds = reducedMotion
-      ? LOADER_REDUCED_PROGRESS_SECONDS
-      : LOADER_REVEAL_SECONDS;
     const tick = (now: number) => {
       if (disposed) return;
       rafId = requestAnimationFrame(tick);
       const rawDt = Math.max(0, (now - lastTs) / 1000);
       const dt = Math.min(0.05, rawDt);
-      const revealDt = Math.min(0.25, rawDt);
+      const activeDt = Math.min(0.25, rawDt);
       lastTs = now;
       if (document.hidden) return;
-      if (!reducedMotion) timeRef.current += dt;
-      const target = targetRef.current;
-      const current = shownRef.current;
-      shownRef.current = current < 1 ? Math.min(1, current + revealDt / revealSeconds) : 1;
-      applyProgress(shownRef.current);
 
-      if (shownRef.current >= 1 - 0.0005 && target >= 1) {
-        if (fullShownAt === null) fullShownAt = now;
-        const minHold = Math.max(
-          LOADER_FINAL_HOLD_MS,
-          LOADER_REDUCED_MIN_MS - (now - mountedAtRef.current)
-        );
-        if (!completed && now - fullShownAt >= minHold) {
+      timeRef.current += dt * (reducedMotion ? 0.45 : 1);
+      if (shownRef.current < 1) {
+        shownRef.current = Math.min(1, shownRef.current + activeDt / LOADER_GROWTH_SECONDS);
+      }
+      const shown = shownRef.current;
+      applyProgress(shown);
+      drawScene(timeRef.current);
+
+      if (shown >= 1) {
+        holdMs += activeDt * 1000;
+        if (!completed && holdMs >= LOADER_FINAL_HOLD_MS) {
           completed = true;
           onRevealCompleteRef.current?.();
         }
-      } else {
-        fullShownAt = null;
       }
-
-      if (!reducedMotion) drawScene(timeRef.current, false);
     };
     rafId = requestAnimationFrame(tick);
 
-    if (typeof document !== 'undefined' && document.fonts?.ready) {
-      void document.fonts.ready.then(() => {
-        if (!disposed && reducedMotion) drawScene(0.8, true);
-      });
-    }
-
     return () => {
       disposed = true;
+      buildToken += 1;
+      if (buildTimer) window.cancelAnimationFrame(buildTimer);
       cancelAnimationFrame(rafId);
       observer.disconnect();
     };
@@ -1179,7 +1596,7 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
             </span>
           </div>
           <span className="shrink-0 font-mono-code text-xs text-[#3D5148] dark:text-[#9DB3A8]">
-            {displayedStage}/{safeTotal}
+            {displayedStage}/{LOADER_STAGE_COUNT}
           </span>
         </div>
 
@@ -1218,7 +1635,7 @@ export const SiteLoader: React.FC<SiteLoaderProps> = ({
             ❀ ✿ ❁ ✽ ✾ ✦
           </span>
           <span className="font-mono-code text-[10px] uppercase tracking-[0.18em] text-[#3D5148] dark:text-[#9DB3A8]">
-            ASCII · {String(displayedStage).padStart(2, '0')}/{String(safeTotal).padStart(2, '0')}
+            ASCII · {String(displayedStage).padStart(2, '0')}/{String(LOADER_STAGE_COUNT).padStart(2, '0')}
           </span>
         </div>
       </div>
