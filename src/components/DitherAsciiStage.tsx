@@ -71,6 +71,35 @@ const STAGE_SCENES: StageSceneConfig[] = [
 
 export const STAGE_SCENE_COUNT = STAGE_SCENES.length;
 
+// Decode, crop, resize and rasterize scene photos off the main thread so site loading cannot stall the loader.
+const STAGE_PHOTO_WORKER_SOURCE = `
+self.onmessage = async (event) => {
+  const job = event.data;
+  try {
+    const response = await fetch(job.src);
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const blob = await response.blob();
+    const bitmap = await createImageBitmap(blob, job.sx, job.sy, job.sw, job.sh, {
+      resizeWidth: job.sampleW,
+      resizeHeight: job.sampleH,
+      resizeQuality: 'medium',
+    });
+    const canvas = new OffscreenCanvas(job.sampleW, job.sampleH);
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) throw new Error('no 2d context');
+    context.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    const image = context.getImageData(0, 0, job.sampleW, job.sampleH);
+    self.postMessage(
+      { index: job.index, sampleW: job.sampleW, sampleH: job.sampleH, data: image.data.buffer },
+      [image.data.buffer]
+    );
+  } catch (error) {
+    self.postMessage({ index: job.index, error: String(error) });
+  }
+};
+`;
+
 // One discrete backdrop per section: cosmos only in hero, poppy meadow in slides/lab, atrium in works, floral bust in notes/approach/contact.
 const SECTION_SCENES: Array<{ id: string; scene: number }> = [
   { id: 'slides', scene: 1 },
@@ -107,8 +136,11 @@ const ATLAS_GLYPHS = [
 ] as const;
 
 const GLYPH_INDEX = new Map<string, number>(ATLAS_GLYPHS.map((g, i) => [g, i]));
+const PROCESS_ROWS_PER_CHUNK = 12;
+const SMOOTH_ROWS_PER_CHUNK = 4;
+const yieldToMain = () => new Promise<void>((resolve) => window.setTimeout(resolve, 0));
 
-const smoothStippleGrid = (
+const smoothStippleGrid = async (
   lums: Float32Array,
   blossom: Float32Array,
   toneGrid: Uint8Array,
@@ -120,8 +152,11 @@ const smoothStippleGrid = (
   const nextBlossom = new Float32Array(size);
   const nextTone = new Uint8Array(size);
 
-  for (let y = 0; y < height; y++) {
-    const yUp = y > 0 ? y - 1 : 0;
+  let y = 0;
+  while (y < height) {
+    const endY = Math.min(height, y + SMOOTH_ROWS_PER_CHUNK);
+    for (; y < endY; y++) {
+      const yUp = y > 0 ? y - 1 : 0;
     const yDown = y < height - 1 ? y + 1 : height - 1;
     for (let x = 0; x < width; x++) {
       const xLeft = x > 0 ? x - 1 : 0;
@@ -171,6 +206,8 @@ const smoothStippleGrid = (
       }
       nextTone[i] = tone;
     }
+    }
+    if (y < height) await yieldToMain();
   }
 
   lums.set(nextLums);
@@ -248,50 +285,50 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
     let cancelled = false;
     let settled = 0;
     const total = STAGE_SCENES.length;
+    let worker: Worker | null = null;
+    let workerUrl: string | null = null;
+    let processing: Promise<void> = Promise.resolve();
     onLoadProgressRef.current?.(0, total);
     const reportSettled = () => {
       settled += 1;
       onLoadProgressRef.current?.(settled, total);
     };
+    const enqueueJob = (job: {
+      index: number;
+      sampleW?: number;
+      sampleH?: number;
+      data?: ArrayBuffer;
+      error?: string;
+    }) => {
+      processing = processing.then(() => processScene(job));
+    };
 
-    STAGE_SCENES.forEach((scene, index) => {
-      const img = new Image();
-      img.referrerPolicy = 'no-referrer';
-      img.onerror = () => {
-        if (cancelled) return;
+    const processScene = async (job: {
+      index: number;
+      sampleW?: number;
+      sampleH?: number;
+      data?: ArrayBuffer;
+      error?: string;
+    }) => {
+      if (cancelled) return;
+      const scene = STAGE_SCENES[job.index];
+      if (job.error || !job.data || !job.sampleW || !job.sampleH) {
         needsRedrawRef.current = true;
         reportSettled();
-      };
-      img.onload = () => {
-        if (cancelled) return;
-        const inset = scene.cropInset ?? { left: 0, top: 0, right: 1, bottom: 1 };
-        const sx0 = Math.round(img.width * inset.left);
-        const sy0 = Math.round(img.height * inset.top);
-        const sw0 = Math.max(1, Math.round(img.width * (inset.right - inset.left)));
-        const sh0 = Math.max(1, Math.round(img.height * (inset.bottom - inset.top)));
+        return;
+      }
+      const sampleW = job.sampleW;
+      const sampleH = job.sampleH;
+      const rgba = new Uint8ClampedArray(job.data);
+      const lums = new Float32Array(sampleW * sampleH);
+      const blossom = new Float32Array(sampleW * sampleH);
+      const toneGrid = new Uint8Array(sampleW * sampleH);
+      const isBustScene = scene.detail === 'bust';
 
-        const sampleW = scene.detail === 'bust' ? 1080 : 720;
-        const sampleH = Math.max(260, Math.round((sh0 / Math.max(1, sw0)) * sampleW));
-        const off = document.createElement('canvas');
-        off.width = sampleW;
-        off.height = sampleH;
-        const octx = off.getContext('2d');
-        if (!octx) {
-          needsRedrawRef.current = true;
-          reportSettled();
-          return;
-        }
-
-        octx.imageSmoothingEnabled = true;
-        octx.imageSmoothingQuality = 'high';
-        octx.drawImage(img, sx0, sy0, sw0, sh0, 0, 0, sampleW, sampleH);
-        const rgba = octx.getImageData(0, 0, sampleW, sampleH).data;
-        const lums = new Float32Array(sampleW * sampleH);
-        const blossom = new Float32Array(sampleW * sampleH);
-        const toneGrid = new Uint8Array(sampleW * sampleH);
-        const isBustScene = scene.detail === 'bust';
-
-        for (let y = 0; y < sampleH; y++) {
+      let y = 0;
+      while (y < sampleH) {
+        const endY = Math.min(sampleH, y + PROCESS_ROWS_PER_CHUNK);
+        for (; y < endY; y++) {
           const ny = y / Math.max(1, sampleH - 1);
           for (let x = 0; x < sampleW; x++) {
             const i = y * sampleW + x;
@@ -361,29 +398,92 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
             }
           }
         }
+        if (cancelled) return;
+        if (y < sampleH) await yieldToMain();
+      }
 
-        if (scene.mode === 'upward-cosmos') {
-          smoothStippleGrid(lums, blossom, toneGrid, sampleW, sampleH);
-        }
+      if (scene.mode === 'upward-cosmos') {
+        await smoothStippleGrid(lums, blossom, toneGrid, sampleW, sampleH);
+      }
 
-        gridsRef.current[index] = {
-          w: sampleW,
-          h: sampleH,
-          data: lums,
-          blossom,
-          toneGrid,
-          mode: scene.mode,
-          fit: scene.fit ?? 'cover',
-          detail: scene.detail,
-        };
+      if (cancelled) return;
+      gridsRef.current[job.index] = {
+        w: sampleW,
+        h: sampleH,
+        data: lums,
+        blossom,
+        toneGrid,
+        mode: scene.mode,
+        fit: scene.fit ?? 'cover',
+        detail: scene.detail,
+      };
+      needsRedrawRef.current = true;
+      reportSettled();
+    };
+
+    try {
+      workerUrl = URL.createObjectURL(
+        new Blob([STAGE_PHOTO_WORKER_SOURCE], { type: 'text/javascript' })
+      );
+      worker = new Worker(workerUrl);
+    } catch {
+      worker = null;
+    }
+
+    if (worker) {
+      worker.onmessage = (event: MessageEvent) => enqueueJob(event.data);
+    }
+
+    STAGE_SCENES.forEach((scene, index) => {
+      const img = new Image();
+      img.referrerPolicy = 'no-referrer';
+      img.onerror = () => {
+        if (cancelled) return;
         needsRedrawRef.current = true;
         reportSettled();
+      };
+      img.onload = () => {
+        if (cancelled) return;
+        const inset = scene.cropInset ?? { left: 0, top: 0, right: 1, bottom: 1 };
+        const sx = Math.round(img.width * inset.left);
+        const sy = Math.round(img.height * inset.top);
+        const sw = Math.max(1, Math.round(img.width * (inset.right - inset.left)));
+        const sh = Math.max(1, Math.round(img.height * (inset.bottom - inset.top)));
+        const sampleW = scene.detail === 'bust' ? 720 : 540;
+        const sampleH = Math.max(260, Math.round((sh / Math.max(1, sw)) * sampleW));
+        if (worker) {
+          worker.postMessage({
+            index,
+            src: new URL(scene.src, window.location.href).href,
+            sx,
+            sy,
+            sw,
+            sh,
+            sampleW,
+            sampleH,
+          });
+          return;
+        }
+        const off = document.createElement('canvas');
+        off.width = sampleW;
+        off.height = sampleH;
+        const octx = off.getContext('2d');
+        if (!octx) {
+          needsRedrawRef.current = true;
+          reportSettled();
+          return;
+        }
+        octx.drawImage(img, sx, sy, sw, sh, 0, 0, sampleW, sampleH);
+        const data = octx.getImageData(0, 0, sampleW, sampleH).data;
+        enqueueJob({ index, sampleW, sampleH, data: data.buffer });
       };
       img.src = scene.src;
     });
 
     return () => {
       cancelled = true;
+      worker?.terminate();
+      if (workerUrl) URL.revokeObjectURL(workerUrl);
     };
   }, []);
 

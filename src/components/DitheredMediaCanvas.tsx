@@ -28,6 +28,99 @@ interface DitheredMediaCanvasProps {
   className?: string;
 }
 
+const SOURCE_GRID_WORKER_SOURCE = `
+self.onmessage = async (event) => {
+  const job = event.data;
+  try {
+    const response = await fetch(job.src);
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const blob = await response.blob();
+    const bitmap = await createImageBitmap(blob, {
+      resizeWidth: job.sampleW,
+      resizeHeight: job.sampleH,
+      resizeQuality: 'medium',
+    });
+    const canvas = new OffscreenCanvas(job.sampleW, job.sampleH);
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) throw new Error('no 2d context');
+    context.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    const rgba = context.getImageData(0, 0, job.sampleW, job.sampleH).data;
+    const lums = new Float32Array(job.sampleW * job.sampleH);
+    for (let i = 0; i < lums.length; i++) {
+      const lum = (0.299 * rgba[i * 4] + 0.587 * rgba[i * 4 + 1] + 0.114 * rgba[i * 4 + 2]) / 255;
+      lums[i] = Math.min(1, Math.pow(lum, 0.86));
+    }
+    self.postMessage({ id: job.id, data: lums.buffer }, [lums.buffer]);
+  } catch (error) {
+    self.postMessage({ id: job.id, error: String(error) });
+  }
+};
+`;
+
+let sourceGridWorker: Worker | null = null;
+let sourceGridWorkerUrl: string | null = null;
+let sourceGridJobId = 0;
+const pendingSourceGridJobs = new Map<
+  number,
+  { resolve: (data: Float32Array) => void; reject: (error: Error) => void }
+>();
+
+const resetSourceGridWorker = (error: Error) => {
+  for (const job of pendingSourceGridJobs.values()) job.reject(error);
+  pendingSourceGridJobs.clear();
+  sourceGridWorker?.terminate();
+  sourceGridWorker = null;
+  if (sourceGridWorkerUrl) URL.revokeObjectURL(sourceGridWorkerUrl);
+  sourceGridWorkerUrl = null;
+};
+
+const getSourceGridWorker = () => {
+  if (sourceGridWorker) return sourceGridWorker;
+  sourceGridWorkerUrl = URL.createObjectURL(
+    new Blob([SOURCE_GRID_WORKER_SOURCE], { type: 'text/javascript' })
+  );
+  sourceGridWorker = new Worker(sourceGridWorkerUrl);
+  sourceGridWorker.onmessage = (event) => {
+    const { id, data, error } = event.data;
+    const job = pendingSourceGridJobs.get(id);
+    if (!job) return;
+    pendingSourceGridJobs.delete(id);
+    if (error) job.reject(new Error(error));
+    else job.resolve(new Float32Array(data));
+  };
+  sourceGridWorker.onerror = () => resetSourceGridWorker(new Error('source grid worker failed'));
+  return sourceGridWorker;
+};
+
+const sampleSourceGrid = (src: string, sampleW: number, sampleH: number) =>
+  new Promise<Float32Array>((resolve, reject) => {
+    const worker = getSourceGridWorker();
+    const id = (sourceGridJobId += 1);
+    pendingSourceGridJobs.set(id, { resolve, reject });
+    worker.postMessage({ id, src: new URL(src, window.location.href).href, sampleW, sampleH });
+  });
+
+const sampleSourceGridOnMain = (
+  img: HTMLImageElement,
+  sampleW: number,
+  sampleH: number
+): Float32Array => {
+  const off = document.createElement('canvas');
+  off.width = sampleW;
+  off.height = sampleH;
+  const octx = off.getContext('2d');
+  const lums = new Float32Array(sampleW * sampleH);
+  if (!octx) return lums;
+  octx.drawImage(img, 0, 0, sampleW, sampleH);
+  const rgba = octx.getImageData(0, 0, sampleW, sampleH).data;
+  for (let i = 0; i < lums.length; i++) {
+    const lum = (0.299 * rgba[i * 4] + 0.587 * rgba[i * 4 + 1] + 0.114 * rgba[i * 4 + 2]) / 255;
+    lums[i] = Math.min(1, Math.pow(lum, 0.86));
+  }
+  return lums;
+};
+
 /**
  * High-Performance Serpentine Error-Diffusion, Blue-Noise & Optical Aperture Canvas.
  * Uses IntersectionObserver viewport culling, pre-baked offscreen dither buffers,
@@ -144,29 +237,20 @@ export const DitheredMediaCanvas = forwardRef<DitherCanvasHandle, DitheredMediaC
     img.onload = () => {
       if (cancelled) return;
       imgRef.current = img;
-
       const sampleW = 320;
       const sampleH = Math.max(180, Math.round((img.height / Math.max(1, img.width)) * sampleW));
-      const off = document.createElement('canvas');
-      off.width = sampleW;
-      off.height = sampleH;
-      const octx = off.getContext('2d');
-      if (octx) {
-        octx.drawImage(img, 0, 0, sampleW, sampleH);
-        const rgba = octx.getImageData(0, 0, sampleW, sampleH).data;
-        const lums = new Float32Array(sampleW * sampleH);
-        for (let i = 0; i < lums.length; i++) {
-          const lum =
-            (0.299 * rgba[i * 4] + 0.587 * rgba[i * 4 + 1] + 0.114 * rgba[i * 4 + 2]) / 255;
-          lums[i] = Math.min(1, Math.pow(lum, 0.86));
-        }
-        sourceGridRef.current = { w: sampleW, h: sampleH, data: lums };
+      const applyGrid = (data: Float32Array) => {
+        if (cancelled) return;
+        sourceGridRef.current = { w: sampleW, h: sampleH, data };
         cachedDitherRef.current = null;
         needsBakeRef.current = true;
         needsDrawRef.current = true;
-      }
-
-      setImgStatus('ready');
+        setImgStatus('ready');
+      };
+      sampleSourceGrid(img.src, sampleW, sampleH).then(
+        applyGrid,
+        () => applyGrid(sampleSourceGridOnMain(img, sampleW, sampleH))
+      );
     };
     img.onerror = () => {
       if (!cancelled) {
