@@ -48,10 +48,8 @@ interface FloatingPetal {
 
 const STAGE_SCENES: StageSceneConfig[] = [
   {
-    src: '/assets/aistudio/image_d1cd9f75.png',
+    src: '/assets/aistudio/cosmos_bloom_plate.png',
     mode: 'upward-cosmos',
-    // Trim top screenshot chrome and bottom hairline margin cleanly
-    cropInset: { left: 0.015, top: 0.055, right: 0.985, bottom: 0.975 },
   },
   {
     src: '/src/assets/images/hero_poppy_flower_sky_1797081397169.jpg',
