@@ -41,7 +41,7 @@ export const NotFoundPage: React.FC = () => {
 
       <header className="relative z-10 max-w-5xl mx-auto px-6 pt-6 md:px-10">
         <a
-          href="/"
+          href={import.meta.env.BASE_URL}
           className="inline-flex min-h-11 items-center gap-2 font-display-arch text-sm font-semibold tracking-[-0.02em] hover:text-[#147D5B] dark:hover:text-[#6CE6BC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#6CE6BC]"
         >
           <HellenicFloralMark className="w-4 h-4 text-[#6746C4] dark:text-[#C5AEFF]" />
@@ -78,7 +78,7 @@ export const NotFoundPage: React.FC = () => {
           </div>
 
           <a
-            href="/"
+            href={import.meta.env.BASE_URL}
             className="btn-notched inline-flex min-h-11 items-center gap-2 bg-[#58D5A7] dark:bg-[#6CE6BC] px-5 py-3 font-display-arch text-sm font-semibold text-[#071610] transition-colors hover:bg-[#42C595] dark:hover:bg-[#56DBB0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6746C4] dark:focus-visible:ring-[#C5AEFF]"
           >
             <ArrowLeft aria-hidden="true" className="w-4 h-4" />

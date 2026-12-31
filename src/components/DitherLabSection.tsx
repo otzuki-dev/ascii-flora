@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { motion, useScroll, useTransform } from 'motion/react';
 import { TranslationContent } from '../data/translations';
+import { assetUrl } from '../utils/assetUrl';
 import { DitherAlgorithm } from '../utils/imageDitherEngine';
 import {
   LAB_URL_DEFAULTS,
@@ -27,7 +28,7 @@ interface DitherLabSectionProps {
   copy: TranslationContent['labSection'];
 }
 
-const DEFAULT_LAB_IMAGE = '/src/assets/images/lab_greek_floral_atrium_1797003865685.jpg';
+const DEFAULT_LAB_IMAGE = assetUrl('/src/assets/images/lab_greek_floral_atrium_1797003865685.jpg');
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 
 export const DitherLabSection: React.FC<DitherLabSectionProps> = ({ isDark, copy }) => {

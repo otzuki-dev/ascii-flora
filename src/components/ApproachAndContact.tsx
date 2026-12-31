@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Copy, Plus, Send } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { TranslationContent } from '../data/translations';
+import { assetUrl } from '../utils/assetUrl';
 import { validateContactBrief } from '../utils/portfolioLogic';
 import {
   BotanicalDivider,
@@ -100,7 +101,7 @@ export const ApproachAndContact: React.FC<ApproachAndContactProps> = ({
               >
                 <div className="relative z-20 w-24 h-24 shrink-0 overflow-hidden bg-[#101C16] border border-[#101915]/20 dark:border-[#ECF4EF]/20">
                   <DitheredMediaCanvas
-                    src="/src/assets/images/creator_studio_portrait_1796998666939.jpg"
+                    src={assetUrl('/src/assets/images/creator_studio_portrait_1796998666939.jpg')}
                     alt={approachCopy.portraitAlt}
                     isDark={isDark}
                     seed={9}

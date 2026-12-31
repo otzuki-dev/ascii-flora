@@ -31,6 +31,7 @@ import { SiteLoader } from './components/SiteLoader';
 import { NOTES_COPY } from './data/notes';
 import { LOCALE_OPTIONS, TRANSLATIONS } from './data/translations';
 import { UI_COPY } from './data/uiCopy';
+import { assetUrl } from './utils/assetUrl';
 import { sampleBlueNoiseThreshold } from './utils/imageDitherEngine';
 import { Locale, normalizeLocale, wrapSlideIndex } from './utils/portfolioLogic';
 
@@ -47,7 +48,12 @@ const shouldReduceMotion = () =>
 function isNotFoundRoute() {
   if (typeof window === 'undefined') return false;
   const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
-  const isRoot = pathname === '/' || pathname === '/index.html';
+  const basePath = import.meta.env.BASE_URL.replace(/\/+$/, '');
+  const isRoot =
+    pathname === '/' ||
+    pathname === '/index.html' ||
+    pathname === basePath ||
+    pathname === `${basePath}/index.html`;
   return !isRoot || new URLSearchParams(window.location.search).get('notfound') === '1';
 }
 
@@ -506,7 +512,7 @@ function PortfolioApp() {
                   >
                     <div className="relative z-20 aspect-[4/3] bg-[#101C16] overflow-hidden border border-[#101915]/15 dark:border-[#ECF4EF]/15">
                       <DitheredMediaCanvas
-                        src="/src/assets/images/hero_greek_floral_bust_1797003866019.jpg"
+                        src={assetUrl('/src/assets/images/hero_greek_floral_bust_1797003866019.jpg')}
                         alt={copy.hero.plateAlt}
                         isDark={isDark}
                         seed={42}

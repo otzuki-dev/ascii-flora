@@ -7,6 +7,7 @@ import {
   wrapSlideIndex,
 } from '../utils/portfolioLogic';
 import { TranslationContent } from '../data/translations';
+import { assetUrl } from '../utils/assetUrl';
 import { CornerNodes, HellenicFloralMark, OliveLaurelMark } from './ArchitecturalFrame';
 import { DitheredMediaCanvas } from './DitheredMediaCanvas';
 
@@ -304,7 +305,7 @@ export const FloatingSlidesDeck: React.FC<FloatingSlidesDeckProps> = ({
                   <div className="overflow-hidden bg-[#FAFDFB] dark:bg-[#0D1512]">
                     <div className="relative aspect-[5/4] min-h-[280px] sm:min-h-[310px] md:min-h-[345px] bg-[#0B120F] overflow-hidden">
                       <DitheredMediaCanvas
-                        src={project.image}
+                        src={assetUrl(project.image)}
                         alt={project.imageAlt}
                         isDark={isDark}
                         seed={project.asciiSeed}

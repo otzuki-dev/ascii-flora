@@ -1,20 +1,44 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# ASCII FLORA — Portfolio Concept Study
 
-# Run and deploy your AI Studio app
+A portfolio concept in code: a live ASCII canvas, a nine-slide deck, a five-algorithm dither lab and a case portal, audited on desktop and mobile.
 
-This contains everything you need to run your app locally.
+> **Concept · Fictional demo data.** ASCII FLORA is a self-initiated concept project, not a client engagement. Names, case studies, metrics and contact details are fictional demo data.
 
-View your app in AI Studio: https://ai.studio/apps/e89c570f-c971-4865-868c-17eb2b3049c1
+**Live demo:** https://otzuki-dev.github.io/ascii-flora/
 
-## Run Locally
+## What it is
 
-**Prerequisites:**  Node.js
+- **Live ASCII hero** — a flower-field ASCII canvas rendered from dithered imagery, with an interactive floral plate.
+- **Nine-slide deck** — a scroll-driven floating carousel of case studies.
+- **Dither Lab** — five dithering algorithms, two tones, contrast control, compare split, image upload and PNG / ASCII export.
+- **Case grid and portal** — filterable bento grid, split-view case modal and project details.
+- **Approach + brief** — process notes, FAQ and a validated brief form.
+- **Three locales, two themes** — English, Ukrainian and Russian; dark and light themes persisted across reloads.
 
+## Stack
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+React 19 · TypeScript · Vite 8 · Tailwind CSS 4 · Motion · Canvas / ASCII rendering. No backend is required.
+
+## Run locally
+
+```bash
+npm install
+npm run dev      # http://localhost:3000
+npm run lint
+npm test
+npm run build
+```
+
+## Deploy to GitHub Pages
+
+The production site is served from the project Pages subpath `/ascii-flora/`. Build with `GITHUB_PAGES=1` so Vite prefixes assets with that base, then publish `dist/` (including `.nojekyll`) to the `gh-pages` branch:
+
+```bash
+GITHUB_PAGES=1 npm run build
+```
+
+GitHub Pages serves it at https://otzuki-dev.github.io/ascii-flora/.
+
+---
+
+Concept by [OTZUKI](https://github.com/otzuki-dev) · 2026

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { AsciiRipple } from '../utils/asciiField';
+import { assetUrl } from '../utils/assetUrl';
 import {
   classifyMeadowPixel,
   classifyUpwardFloralSilhouette,
@@ -48,21 +49,21 @@ interface FloatingPetal {
 
 const STAGE_SCENES: StageSceneConfig[] = [
   {
-    src: '/assets/aistudio/cosmos_bloom_plate.png',
+    src: assetUrl('/assets/aistudio/cosmos_bloom_plate.png'),
     mode: 'upward-cosmos',
   },
   {
-    src: '/src/assets/images/hero_poppy_flower_sky_1797081397169.jpg',
+    src: assetUrl('/src/assets/images/hero_poppy_flower_sky_1797081397169.jpg'),
     mode: 'meadow',
   },
   {
-    src: '/src/assets/images/hero_greek_floral_bust_1797003866019.jpg',
+    src: assetUrl('/src/assets/images/hero_greek_floral_bust_1797003866019.jpg'),
     mode: 'floral',
     fit: 'contain',
     detail: 'bust',
   },
   {
-    src: '/src/assets/images/lab_greek_floral_atrium_1797003865685.jpg',
+    src: assetUrl('/src/assets/images/lab_greek_floral_atrium_1797003865685.jpg'),
     mode: 'floral',
   },
 ];

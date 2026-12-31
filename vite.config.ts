@@ -6,6 +6,8 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // GITHUB_PAGES=1 builds for the project Pages subpath /ascii-flora/.
+    base: process.env.GITHUB_PAGES === '1' ? '/ascii-flora/' : '/',
     plugins: [
       react(),
       tailwindcss(),

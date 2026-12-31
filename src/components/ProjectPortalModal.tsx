@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, MoveHorizontal, X } from 'lucide-react';
 import { motion } from 'motion/react';
+import { assetUrl } from '../utils/assetUrl';
 import { PortfolioProject } from '../utils/portfolioLogic';
 import { TranslationContent } from '../data/translations';
 import { CornerNodes } from './ArchitecturalFrame';
@@ -178,7 +179,7 @@ export const ProjectPortalModal: React.FC<ProjectPortalModalProps> = ({
                   {/* Isolated Dither Canvas Layer (z-0 isolate traps canvas z-10 internally) */}
                   <div className="absolute inset-0 z-0 isolate">
                     <DitheredMediaCanvas
-                      src={project.image}
+                      src={assetUrl(project.image)}
                       alt={`${project.title} — ${copy.ditherAltSuffix}`}
                       isDark={isDark}
                       seed={project.asciiSeed}
@@ -196,7 +197,7 @@ export const ProjectPortalModal: React.FC<ProjectPortalModalProps> = ({
                   >
                     {!imgFailed ? (
                       <img
-                        src={project.image}
+                        src={assetUrl(project.image)}
                         alt={project.imageAlt}
                         referrerPolicy="no-referrer"
                         onError={() => setImgFailed(true)}

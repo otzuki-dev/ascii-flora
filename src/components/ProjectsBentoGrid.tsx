@@ -7,6 +7,7 @@ import {
   ProjectCategory,
 } from '../utils/portfolioLogic';
 import { TranslationContent } from '../data/translations';
+import { assetUrl } from '../utils/assetUrl';
 import { BotanicalDivider, HellenicFloralMark, ZeroGravityCard } from './ArchitecturalFrame';
 import { DitheredMediaCanvas } from './DitheredMediaCanvas';
 
@@ -159,7 +160,7 @@ export const ProjectsBentoGrid: React.FC<ProjectsBentoGridProps> = ({
                       }`}
                     >
                       <DitheredMediaCanvas
-                        src={project.image}
+                        src={assetUrl(project.image)}
                         alt={project.imageAlt}
                         isDark={isDark}
                         seed={project.asciiSeed}
