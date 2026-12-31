@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Arshak Akopian — Digital Designer &amp; Frontend Developer · OTZUKI</title>
+    <meta
+      name="description"
+      content="Portfolio of Arshak Akopian — Design &amp; Development at OTZUKI. Custom websites, interactive UI systems, kinetic motion, and real-time ASCII graphics."
+    />
+    <meta
+      property="og:title"
+      content="Arshak Akopian — Digital Designer &amp; Frontend Developer · OTZUKI"
+    />
+    <meta
+      property="og:description"
+      content="Portfolio of Arshak Akopian — Design &amp; Development at OTZUKI. Custom websites, interactive UI systems, kinetic motion, and real-time ASCII graphics."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="/ascii-flora/favicon.svg" />
+    <link
+      rel="preload"
+      href="/ascii-flora/assets/fonts/manrope-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/ascii-flora/assets/fonts/unbounded-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/ascii-flora/assets/fonts/jetbrains-mono-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      as="image"
+      href="/ascii-flora/src/assets/images/hero_greek_floral_bust_1797003866019.jpg"
+      fetchpriority="high"
+      
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('portfolio-theme');
+          if (saved === 'light') {
+            document.documentElement.classList.remove('dark');
+          } else {
+            document.documentElement.classList.add('dark');
+          }
+          var savedLocale = localStorage.getItem('portfolio-locale');
+          if (savedLocale === 'en' || savedLocale === 'uk' || savedLocale === 'ru') {
+            document.documentElement.lang = savedLocale;
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <script type="module" crossorigin src="/ascii-flora/assets/index-uXj7OBDi.js"></script>
+    <link rel="modulepreload" crossorigin href="/ascii-flora/assets/rolldown-runtime-Dd404Og2.js">
+    <link rel="modulepreload" crossorigin href="/ascii-flora/assets/react-vendor-BT-m899G.js">
+    <link rel="modulepreload" crossorigin href="/ascii-flora/assets/motion-vendor-qtEr7bpw.js">
+    <link rel="stylesheet" crossorigin href="/ascii-flora/assets/index-Ca5kyTkE.css">
+  </head>
+  <body class="bg-[#F4F7F5] text-[#0E1A15] dark:bg-[#070C0A] dark:text-[#ECF4EF] antialiased selection:bg-[#70E8BD] selection:text-[#071610]">
+    <div id="root"></div>
+  </body>
+</html>
