@@ -351,7 +351,7 @@ export const TRANSLATIONS: Record<Locale, TranslationContent> = {
       openCaseAriaPrefix: 'Open case study for',
     },
     approachSection: {
-      eyebrow: '04 · About Me',
+      eyebrow: '05 · About Me',
       title: 'Behind This Concept',
       bio: 'I’m Arshak Akopian (Design & Development — OTZUKI). I put this site together as an open sandbox mixing botanical imagery with web code. On real projects, I don’t stick to one house style—I adapt layout and tone to fit the brief.',
       portraitAlt: 'Portrait of Arshak Akopian in his workspace',
@@ -425,7 +425,7 @@ export const TRANSLATIONS: Record<Locale, TranslationContent> = {
       nextQuoteAria: 'Next testimonial',
     },
     contactSection: {
-      eyebrow: '05 · Say Hello',
+      eyebrow: '06 · Say Hello',
       title: 'Have an Idea in Mind?',
       subtitle:
         'Whether you want to chat about this portfolio concept, collaborate on a custom website, or just say hi—send a note below or reach out directly.',
@@ -806,7 +806,7 @@ export const TRANSLATIONS: Record<Locale, TranslationContent> = {
       openCaseAriaPrefix: 'Відкрити кейс для',
     },
     approachSection: {
-      eyebrow: '04 · Про мене',
+      eyebrow: '05 · Про мене',
       title: 'Ідея цього концепту',
       bio: 'Я Аршак Акопян (Design & Development — OTZUKI). Зібрав цей сайт як відкритий майданчик на стику ботанічних образів і веброзробки. У клієнтських роботах не тримаюся за один стиль — логіку й подачу щоразу підбираю під продукт.',
       portraitAlt: 'Портрет Аршака Акопяна за робочим столом',
@@ -880,7 +880,7 @@ export const TRANSLATIONS: Record<Locale, TranslationContent> = {
       nextQuoteAria: 'Наступний відгук',
     },
     contactSection: {
-      eyebrow: '05 · Написати мені',
+      eyebrow: '06 · Написати мені',
       title: 'Є ідея або проєкт?',
       subtitle:
         'Якщо хочете обговорити цей концепт, запустити новий сайт або просто привітатися — заповніть коротку форму чи напишіть напряму.',
@@ -1261,7 +1261,7 @@ export const TRANSLATIONS: Record<Locale, TranslationContent> = {
       openCaseAriaPrefix: 'Открыть кейс',
     },
     approachSection: {
-      eyebrow: '04 · Обо мне',
+      eyebrow: '05 · Обо мне',
       title: 'Идея этого концепта',
       bio: 'Я Аршак Акопян (Design & Development — OTZUKI). Собрал этот сайт как открытую площадку на стыке ботанических образов и веб-кода. В реальных клиентских проектах я не привязываюсь к одному стилю — структура и подача всегда свои.',
       portraitAlt: 'Портрет Аршака Акопяна в рабочей студии',
@@ -1335,7 +1335,7 @@ export const TRANSLATIONS: Record<Locale, TranslationContent> = {
       nextQuoteAria: 'Следующий отзыв',
     },
     contactSection: {
-      eyebrow: '05 · Написать мне',
+      eyebrow: '06 · Написать мне',
       title: 'Есть идея или задача?',
       subtitle:
         'Если хотите обсудить этот концепт, сделать нестандартный сайт или просто познакомиться — оставьте заметку ниже или напишите напрямую.',

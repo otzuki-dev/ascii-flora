@@ -100,10 +100,10 @@ self.onmessage = async (event) => {
 
 // One discrete backdrop per section: cosmos only in hero, poppy meadow in slides/lab, atrium in works, floral bust in notes/approach/contact.
 const SECTION_SCENES: Array<{ id: string; scene: number }> = [
-  { id: 'slides', scene: 1 },
+  { id: 'slides', scene: 0 },
   { id: 'lab', scene: 1 },
-  { id: 'works', scene: 3 },
-  { id: 'notes', scene: 2 },
+  { id: 'works', scene: 1 },
+  { id: 'notes', scene: 3 },
   { id: 'approach', scene: 2 },
   { id: 'contact', scene: 2 },
 ];
@@ -494,7 +494,7 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
       const heroEnded = heroEl
         ? heroEl.getBoundingClientRect().bottom + y <= probe
         : y >= window.innerHeight * 0.9;
-      let nextScene = heroEnded ? 1 : 0;
+      let nextScene = 0;
       for (const section of SECTION_SCENES) {
         const el = document.getElementById(section.id);
         if (el && el.getBoundingClientRect().top + y <= probe) {
