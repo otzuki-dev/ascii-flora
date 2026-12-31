@@ -404,6 +404,11 @@ function PortfolioApp() {
                     className="border border-[#6746C4]/28 dark:border-[#C5AEFF]/28 bg-[#F4F7F5]/56 dark:bg-[#070C0A]/52 backdrop-blur-[3px] p-6 md:p-9"
                   >
                     <div className="relative z-20 space-y-5">
+                      <div>
+                        <span className="btn-notched inline-flex items-center px-2.5 py-1 border border-[#6746C4]/30 dark:border-[#C5AEFF]/30 bg-[#FAFDFB]/78 dark:bg-[#0D1512]/72 font-mono-code text-[10px] font-medium text-[#6746C4] dark:text-[#C5AEFF] whitespace-nowrap">
+                          Concept · Fictional demo data
+                        </span>
+                      </div>
                       <h1 className="font-serif-editorial text-[clamp(1.8rem,3.35vw,3.1rem)] font-semibold tracking-[-0.025em] leading-[1.08] text-[#0E1A15] dark:text-[#ECF4EF]">
                         {copy.hero.words.map((token, idx) => (
                           <span
@@ -717,6 +722,9 @@ function PortfolioApp() {
                 </span>
                 <span aria-hidden="true">·</span>
                 <span className="font-mono-code text-[#6746C4] dark:text-[#C5AEFF]">© 2026</span>
+                <span className="btn-notched inline-flex items-center px-2.5 py-1 border border-[#6746C4]/28 dark:border-[#C5AEFF]/28 bg-[#FAFDFB]/70 dark:bg-[#0D1512]/65 font-mono-code text-[10px] text-[#6746C4] dark:text-[#C5AEFF] whitespace-nowrap">
+                  Concept · Fictional demo data
+                </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-4 sm:gap-5">
