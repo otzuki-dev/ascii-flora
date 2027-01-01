@@ -1,0 +1,130 @@
+{
+  "url": "http://127.0.0.1:4173/",
+  "browserVersion": "155.0.8059.40",
+  "measuredAt": "2027-01-01T17:23:22.554Z",
+  "measureWindowMs": 12000,
+  "cases": {
+    "desktop-dark": {
+      "settings": {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "deviceScaleFactor": 1,
+        "isMobile": false,
+        "hasTouch": false,
+        "theme": "dark",
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/155.0.0.0 Safari/537.36"
+      },
+      "loaderMs": 12873,
+      "elapsedMs": 12066,
+      "loaderVisible": false,
+      "canvas": {
+        "w": 1440,
+        "h": 900,
+        "cssW": 1440,
+        "cssH": 900
+      },
+      "rAF": {
+        "frames": 44,
+        "fps": 3.65,
+        "intervalMs": {
+          "count": 43,
+          "mean": 273.256,
+          "median": 266.7,
+          "p95": 332.8,
+          "max": 349.9,
+          "min": 216.7
+        },
+        "callbackWorkSumMs": 11892.1,
+        "maxCallbackMs": 341.3
+      },
+      "asciiRedraw": {
+        "count": 44,
+        "fps": 3.65,
+        "durationMs": {
+          "count": 44,
+          "mean": 270.252,
+          "median": 270.6,
+          "p95": 315,
+          "max": 341.3,
+          "min": 201.3
+        },
+        "intervalMs": {
+          "count": 43,
+          "mean": 273.107,
+          "median": 273.1,
+          "p95": 317.9,
+          "max": 345.1,
+          "min": 205.1
+        },
+        "opsPerRedraw": 28855.25,
+        "totalOps": 1269587,
+        "opsByName": {
+          "drawImage": 1269587
+        }
+      }
+    },
+    "mobile-dark": {
+      "settings": {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "deviceScaleFactor": 3,
+        "isMobile": true,
+        "hasTouch": true,
+        "theme": "dark",
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/155.0.0.0 Safari/537.36"
+      },
+      "loaderMs": 12219,
+      "elapsedMs": 12033.4,
+      "loaderVisible": false,
+      "canvas": {
+        "w": 585,
+        "h": 1266,
+        "cssW": 390,
+        "cssH": 844
+      },
+      "rAF": {
+        "frames": 441,
+        "fps": 36.65,
+        "intervalMs": {
+          "count": 440,
+          "mean": 27.159,
+          "median": 16.7,
+          "p95": 66.8,
+          "max": 100.1,
+          "min": 16.3
+        },
+        "callbackWorkSumMs": 6896.6,
+        "maxCallbackMs": 107.2
+      },
+      "asciiRedraw": {
+        "count": 103,
+        "fps": 8.56,
+        "durationMs": {
+          "count": 103,
+          "mean": 66.841,
+          "median": 66.3,
+          "p95": 81.9,
+          "max": 107.1,
+          "min": 41.1
+        },
+        "intervalMs": {
+          "count": 102,
+          "mean": 116.665,
+          "median": 116.7,
+          "p95": 117.3,
+          "max": 124.5,
+          "min": 108.5
+        },
+        "opsPerRedraw": 7316.79,
+        "totalOps": 753526,
+        "opsByName": {
+          "drawImage": 753526
+        }
+      }
+    }
+  }
+}

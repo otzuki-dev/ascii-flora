@@ -1,0 +1,130 @@
+{
+  "url": "http://127.0.0.1:4174/",
+  "browserVersion": "155.0.8059.40",
+  "measuredAt": "2027-01-01T17:28:09.939Z",
+  "measureWindowMs": 12000,
+  "cases": {
+    "desktop-dark": {
+      "settings": {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "deviceScaleFactor": 1,
+        "isMobile": false,
+        "hasTouch": false,
+        "theme": "dark",
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/155.0.0.0 Safari/537.36"
+      },
+      "loaderMs": 12944,
+      "elapsedMs": 12020.3,
+      "loaderVisible": false,
+      "canvas": {
+        "w": 1440,
+        "h": 900,
+        "cssW": 1440,
+        "cssH": 900
+      },
+      "rAF": {
+        "frames": 632,
+        "fps": 52.58,
+        "intervalMs": {
+          "count": 631,
+          "mean": 18.965,
+          "median": 16.7,
+          "p95": 33.4,
+          "max": 50.6,
+          "min": 16.1
+        },
+        "callbackWorkSumMs": 3508,
+        "maxCallbackMs": 47.8
+      },
+      "asciiRedraw": {
+        "count": 103,
+        "fps": 8.57,
+        "durationMs": {
+          "count": 103,
+          "mean": 33.85,
+          "median": 32.6,
+          "p95": 43.7,
+          "max": 47.7,
+          "min": 22.6
+        },
+        "intervalMs": {
+          "count": 102,
+          "mean": 116.668,
+          "median": 116.7,
+          "p95": 117,
+          "max": 118,
+          "min": 115.3
+        },
+        "opsPerRedraw": 2,
+        "totalOps": 103,
+        "opsByName": {
+          "putImageData": 103
+        }
+      }
+    },
+    "mobile-dark": {
+      "settings": {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "deviceScaleFactor": 3,
+        "isMobile": true,
+        "hasTouch": true,
+        "theme": "dark",
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/155.0.0.0 Safari/537.36"
+      },
+      "loaderMs": 12443,
+      "elapsedMs": 12012.4,
+      "loaderVisible": false,
+      "canvas": {
+        "w": 585,
+        "h": 1266,
+        "cssW": 390,
+        "cssH": 844
+      },
+      "rAF": {
+        "frames": 721,
+        "fps": 60.02,
+        "intervalMs": {
+          "count": 720,
+          "mean": 16.667,
+          "median": 16.7,
+          "p95": 16.9,
+          "max": 17.1,
+          "min": 16.2
+        },
+        "callbackWorkSumMs": 1228.5,
+        "maxCallbackMs": 18.1
+      },
+      "asciiRedraw": {
+        "count": 103,
+        "fps": 8.57,
+        "durationMs": {
+          "count": 103,
+          "mean": 11.664,
+          "median": 11,
+          "p95": 15.9,
+          "max": 18,
+          "min": 5.8
+        },
+        "intervalMs": {
+          "count": 102,
+          "mean": 116.664,
+          "median": 116.7,
+          "p95": 116.9,
+          "max": 117.4,
+          "min": 115.9
+        },
+        "opsPerRedraw": 2,
+        "totalOps": 103,
+        "opsByName": {
+          "putImageData": 103
+        }
+      }
+    }
+  }
+}

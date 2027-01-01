@@ -135,6 +135,83 @@ const ATLAS_GLYPHS = [
 ] as const;
 
 const GLYPH_INDEX = new Map<string, number>(ATLAS_GLYPHS.map((g, i) => [g, i]));
+
+interface GlyphAtlas {
+  cellW: number;
+  cellH: number;
+  padW: number;
+  padH: number;
+  dpr: number;
+  dark: boolean;
+  glyphCount: number;
+  // Sparse per-tile ink lists built once from the rasterized glyph atlas canvas.
+  tileStart: Int32Array;
+  inkX: Int16Array;
+  inkY: Int16Array;
+  inkRgba: Uint8Array;
+}
+
+function compositeInkPixel(
+  dest: Uint8ClampedArray,
+  di: number,
+  ink: Uint8Array,
+  si: number,
+  sa: number
+): void {
+  const da = dest[di + 3];
+  if (da === 0) {
+    dest[di] = ink[si];
+    dest[di + 1] = ink[si + 1];
+    dest[di + 2] = ink[si + 2];
+    dest[di + 3] = sa;
+    return;
+  }
+  // Source-over on unpremultiplied RGBA (same blending as drawImage).
+  const weightDst = da * (255 - sa);
+  const denom = sa * 255 + weightDst;
+  dest[di] = (ink[si] * sa * 255 + dest[di] * weightDst) / denom;
+  dest[di + 1] = (ink[si + 1] * sa * 255 + dest[di + 1] * weightDst) / denom;
+  dest[di + 2] = (ink[si + 2] * sa * 255 + dest[di + 2] * weightDst) / denom;
+  dest[di + 3] = denom / 255;
+}
+
+function blitAtlasTile(
+  atlas: GlyphAtlas,
+  dest: Uint8ClampedArray,
+  width: number,
+  height: number,
+  tileIndex: number,
+  destX: number,
+  destY: number
+): void {
+  const start = atlas.tileStart[tileIndex];
+  const end = atlas.tileStart[tileIndex + 1];
+  const inkX = atlas.inkX;
+  const inkY = atlas.inkY;
+  const ink = atlas.inkRgba;
+  if (
+    destX >= 0 &&
+    destY >= 0 &&
+    destX + atlas.padW <= width &&
+    destY + atlas.padH <= height
+  ) {
+    for (let k = start; k < end; k++) {
+      const di = ((destY + inkY[k]) * width + destX + inkX[k]) * 4;
+      const si = k * 4;
+      compositeInkPixel(dest, di, ink, si, ink[si + 3]);
+    }
+    return;
+  }
+  for (let k = start; k < end; k++) {
+    const x = destX + inkX[k];
+    const y = destY + inkY[k];
+    if (x < 0 || y < 0 || x >= width || y >= height) continue;
+    const di = (y * width + x) * 4;
+    const si = k * 4;
+    compositeInkPixel(dest, di, ink, si, ink[si + 3]);
+  }
+}
+
 const PROCESS_ROWS_PER_CHUNK = 12;
 const SMOOTH_ROWS_PER_CHUNK = 4;
 const yieldToMain = () => new Promise<void>((resolve) => window.setTimeout(resolve, 0));
@@ -254,15 +331,7 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
   const isDarkRef = useRef(isDark);
 
   // Offscreen Native-DPR Glyph Atlas [row = tone * 2 + alphaTier][col = glyphIndex]
-  const atlasRef = useRef<{
-    canvas: HTMLCanvasElement;
-    cellW: number;
-    cellH: number;
-    padW: number;
-    padH: number;
-    dpr: number;
-    dark: boolean;
-  } | null>(null);
+  const atlasRef = useRef<GlyphAtlas | null>(null);
   const needsRedrawRef = useRef<boolean>(false);
 
   useEffect(() => {
@@ -578,10 +647,12 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
             'rgba(48, 24, 0, 1.0)',
           ];
 
+      const glyphCount = ATLAS_GLYPHS.length;
       const atlasCanvas = document.createElement('canvas');
-      atlasCanvas.width = ATLAS_GLYPHS.length * padW;
+      atlasCanvas.width = glyphCount * padW;
       atlasCanvas.height = palette.length * padH;
       const actx = atlasCanvas.getContext('2d');
+      let pixels: ImageData | null = null;
       if (actx) {
         actx.font = `700 ${Math.round(cellW * 1.24 * dpr)}px "JetBrains Mono", monospace`;
         actx.textBaseline = 'middle';
@@ -589,20 +660,74 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
         for (let r = 0; r < palette.length; r++) {
           actx.fillStyle = palette[r];
           const cy = r * padH + padH * 0.5;
-          for (let g = 0; g < ATLAS_GLYPHS.length; g++) {
+          for (let g = 0; g < glyphCount; g++) {
             actx.fillText(ATLAS_GLYPHS[g], g * padW + padW * 0.5, cy);
+          }
+        }
+        pixels = actx.getImageData(0, 0, atlasCanvas.width, atlasCanvas.height);
+      }
+
+      const tileCount = palette.length * glyphCount;
+      const tileStart = new Int32Array(tileCount + 1);
+      let inkX = new Int16Array(0);
+      let inkY = new Int16Array(0);
+      let inkRgba = new Uint8Array(0);
+      if (pixels) {
+        const data = pixels.data;
+        const atlasW = atlasCanvas.width;
+        let total = 0;
+        for (let tr = 0; tr < palette.length; tr++) {
+          for (let g = 0; g < glyphCount; g++) {
+            tileStart[tr * glyphCount + g] = total;
+            let count = 0;
+            for (let dy = 0; dy < padH; dy++) {
+              let p = ((tr * padH + dy) * atlasW + g * padW) * 4;
+              for (let dx = 0; dx < padW; dx++, p += 4) {
+                if (data[p + 3] !== 0) count++;
+              }
+            }
+            total += count;
+          }
+        }
+        tileStart[tileCount] = total;
+        inkX = new Int16Array(total);
+        inkY = new Int16Array(total);
+        inkRgba = new Uint8Array(total * 4);
+        let k = 0;
+        for (let tr = 0; tr < palette.length; tr++) {
+          for (let g = 0; g < glyphCount; g++) {
+            for (let dy = 0; dy < padH; dy++) {
+              let p = ((tr * padH + dy) * atlasW + g * padW) * 4;
+              for (let dx = 0; dx < padW; dx++, p += 4) {
+                const a = data[p + 3];
+                if (a !== 0) {
+                  inkX[k] = dx;
+                  inkY[k] = dy;
+                  const o = k * 4;
+                  inkRgba[o] = data[p];
+                  inkRgba[o + 1] = data[p + 1];
+                  inkRgba[o + 2] = data[p + 2];
+                  inkRgba[o + 3] = a;
+                  k++;
+                }
+              }
+            }
           }
         }
       }
 
       atlasRef.current = {
-        canvas: atlasCanvas,
         cellW,
         cellH,
         padW,
         padH,
         dpr,
         dark,
+        glyphCount,
+        tileStart,
+        inkX,
+        inkY,
+        inkRgba,
       };
       return atlasRef.current;
     };
@@ -622,6 +747,11 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
     let colWind = new Float32Array(0);
     let colDrift = new Float32Array(0);
     let colSin = new Float32Array(0);
+    let frameImage: ImageData | null = null;
+    let framePixels = new Uint8ClampedArray(0);
+    let framePixels32 = new Uint32Array(0);
+    let frameW = 0;
+    let frameH = 0;
 
     const resizeCanvas = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -860,14 +990,22 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
         }
       }
 
-      const atlasCanvas = atlas.canvas;
+      const glyphCount = atlas.glyphCount;
       const padW = atlas.padW;
       const padH = atlas.padH;
       const halfPadW = (padW - cellW * dpr) * 0.5;
       const halfPadH = (padH - cellH * dpr) * 0.5;
 
-      // Exact 1:1 native pixel copy — zero bilinear filtering blur!
-      ctx.imageSmoothingEnabled = false;
+      const cw = canvas.width;
+      const ch = canvas.height;
+      if (!frameImage || frameW !== cw || frameH !== ch) {
+        frameW = cw;
+        frameH = ch;
+        frameImage = new ImageData(cw, ch);
+        framePixels = frameImage.data;
+        framePixels32 = new Uint32Array(framePixels.buffer);
+      }
+      framePixels32.fill(0);
 
       const isUpwardCosmos = grid?.mode === 'upward-cosmos';
       const edgeSens = isUpwardCosmos ? 0.14 : 0.12;
@@ -1014,16 +1152,14 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
           const destX = Math.round(c * cellW * dpr + waveOffsetX * dpr - halfPadW);
           const destY = Math.round(yPos + waveOffsetY * dpr - halfPadH);
 
-          ctx.drawImage(
-            atlasCanvas,
-            gIdx * padW,
-            toneRow * padH,
-            padW,
-            padH,
+          blitAtlasTile(
+            atlas,
+            framePixels,
+            cw,
+            ch,
+            toneRow * glyphCount + gIdx,
             destX,
-            destY,
-            padW,
-            padH
+            destY
           );
         }
       }
@@ -1035,19 +1171,19 @@ export const DitherAsciiStage: React.FC<DitherAsciiStageProps> = ({
           const pt = petals[i];
           const toneRow = pt.tone === 'rose' ? 5 : pt.tone === 'zelyonka' ? 1 : 3;
           const gIdx = GLYPH_INDEX.get(pt.glyph) ?? 11;
-          ctx.drawImage(
-            atlasCanvas,
-            gIdx * padW,
-            toneRow * padH,
-            padW,
-            padH,
+          blitAtlasTile(
+            atlas,
+            framePixels,
+            cw,
+            ch,
+            toneRow * glyphCount + gIdx,
             Math.round(pt.x * width * dpr - padW * 0.5),
-            Math.round(pt.y * height * dpr - padH * 0.5),
-            padW,
-            padH
+            Math.round(pt.y * height * dpr - padH * 0.5)
           );
         }
       }
+
+      ctx.putImageData(frameImage, 0, 0);
     };
 
     rafId = requestAnimationFrame(drawFrame);
