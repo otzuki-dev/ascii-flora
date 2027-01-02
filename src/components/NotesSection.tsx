@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Plus } from 'lucide-react';
 import { motion } from 'motion/react';
 import { NotesSectionCopy, NoteEntry } from '../data/notes';
 import {
@@ -38,19 +38,20 @@ export const NotesSection: React.FC<NotesSectionProps> = ({ copy }) => {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.12 }}
         transition={{ duration: 0.55, delay: idx * 0.07, ease: [0.16, 1, 0.3, 1] }}
-        className="scroll-mt-28"
+        className="flex w-full scroll-mt-28"
       >
         <details
           name="devlog-notes"
           data-testid={`note-${article.id}`}
-          className={`note-card group relative border border-[#101915]/20 dark:border-[#ECF4EF]/20 border-t-2 bg-[#FAFDFB]/95 dark:bg-[#0D1512]/95 backdrop-blur-[2px] open:border-[#147D5B]/45 dark:open:border-[#6CE6BC]/45 transition-colors duration-300 ${accent.border}`}
+          data-accent={accentIsIris ? 'iris' : 'mint'}
+          className={`note-card group relative flex w-full flex-col border border-[#101915]/20 dark:border-[#ECF4EF]/20 border-t-2 bg-[#FAFDFB]/95 dark:bg-[#0D1512]/95 backdrop-blur-[2px] open:border-[#147D5B]/45 dark:open:border-[#6CE6BC]/45 ${accent.border}`}
         >
           <CornerNodes variant="mint-iris" />
-          <summary className="relative z-20 list-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#6CE6BC] [&::-webkit-details-marker]:hidden">
+          <summary className="relative z-20 flex flex-1 cursor-pointer list-none flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#147D5B] dark:focus-visible:ring-[#6CE6BC] [&::-webkit-details-marker]:hidden">
             {featured && (
               <div
                 aria-hidden="true"
-                className="relative h-32 md:h-44 overflow-hidden border-b border-[#101915]/12 dark:border-[#ECF4EF]/12 bg-[#EEF6F0] dark:bg-[#08110D]"
+                className="relative flex h-32 md:h-44 lg:h-auto lg:min-h-[176px] lg:flex-1 shrink-0 overflow-hidden border-b border-[#101915]/12 dark:border-[#ECF4EF]/12 bg-[#EEF6F0] dark:bg-[#08110D]"
               >
                 <div
                   className="absolute inset-0 opacity-70 dark:opacity-55"
@@ -70,7 +71,13 @@ export const NotesSection: React.FC<NotesSectionProps> = ({ copy }) => {
               </div>
             )}
 
-            <div className={featured ? 'p-6 md:p-8' : 'p-5 md:p-6'}>
+            <div
+              className={
+                featured
+                  ? 'flex flex-col p-6 md:p-8'
+                  : 'flex flex-1 flex-col p-5 md:p-6'
+              }
+            >
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono-code text-[11px] text-[#0E1A15]/68 dark:text-[#ECF4EF]/68">
                 <span className={accent.text}>{article.index}</span>
                 <span aria-hidden="true">·</span>
@@ -97,24 +104,27 @@ export const NotesSection: React.FC<NotesSectionProps> = ({ copy }) => {
                 {article.excerpt}
               </p>
 
-              <div
-                className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-[#101915]/12 dark:border-[#ECF4EF]/12 ${
-                  featured ? 'mt-6 pt-4' : 'mt-5 pt-3.5'
-                }`}
-              >
-                <span className="inline-flex items-center gap-2 font-mono-code text-[11px] text-[#0E1A15]/68 dark:text-[#ECF4EF]/68">
-                  <HellenicFloralMark className={`w-3.5 h-3.5 shrink-0 ${accent.text}`} />
-                  <span>{article.readTime}</span>
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1.5 font-mono-code text-[11px] font-medium ${accent.text} group-hover:translate-x-0.5 transition-transform duration-200`}
+              <div className="mt-auto">
+                <div
+                  className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-[#101915]/12 dark:border-[#ECF4EF]/12 ${
+                    featured ? 'mt-6 pt-4' : 'mt-5 pt-3.5'
+                  }`}
                 >
-                  <span>{copy.readLabel}</span>
-                  <ChevronDown
-                    aria-hidden="true"
-                    className="note-chevron w-3.5 h-3.5 transition-transform duration-200"
-                  />
-                </span>
+                  <span className="inline-flex items-center gap-2 font-mono-code text-[11px] text-[#0E1A15]/68 dark:text-[#ECF4EF]/68">
+                    <HellenicFloralMark className={`w-3.5 h-3.5 shrink-0 ${accent.text}`} />
+                    <span>{article.readTime}</span>
+                  </span>
+                  <span
+                    className={`note-cta inline-flex items-center gap-1.5 font-mono-code text-[11px] font-medium ${accent.text}`}
+                  >
+                    <span className="note-cta-closed">{copy.readLabel}</span>
+                    <span className="note-cta-open">{copy.collapseLabel}</span>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="note-chevron w-3.5 h-3.5 transition-transform duration-300"
+                    />
+                  </span>
+                </div>
               </div>
             </div>
           </summary>
@@ -170,14 +180,27 @@ export const NotesSection: React.FC<NotesSectionProps> = ({ copy }) => {
           <p className="text-sm md:text-[15px] text-[#0E1A15]/74 dark:text-[#ECF4EF]/74 leading-relaxed">
             {copy.subtitle}
           </p>
+          <p className="flex items-start gap-2 font-mono-code text-[11px] leading-relaxed text-[#0E1A15]/60 dark:text-[#ECF4EF]/60">
+            <Plus
+              aria-hidden="true"
+              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#147D5B] dark:text-[#6CE6BC]"
+            />
+            <span>{copy.expandHint}</span>
+          </p>
         </motion.div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           {featuredNote && (
-            <div className="lg:col-span-7">{renderNote(featuredNote, 0, true)}</div>
+            <div className="flex lg:col-span-7 lg:min-h-[572px] xl:min-h-[528px]">
+              {renderNote(featuredNote, 0, true)}
+            </div>
           )}
-          <div className="lg:col-span-5 space-y-6">
-            {sideNotes.map((article, idx) => renderNote(article, idx + 1, false))}
+          <div className="flex flex-col gap-6 lg:col-span-5">
+            {sideNotes.map((article, idx) => (
+              <div key={article.id} className="flex lg:flex-1">
+                {renderNote(article, idx + 1, false)}
+              </div>
+            ))}
           </div>
         </div>
       </div>

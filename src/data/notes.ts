@@ -17,6 +17,8 @@ export interface NotesSectionCopy {
   title: string;
   subtitle: string;
   readLabel: string;
+  collapseLabel: string;
+  expandHint: string;
   articles: NoteEntry[];
 }
 
@@ -26,7 +28,9 @@ export const NOTES_COPY: Record<Locale, NotesSectionCopy> = {
     title: 'How This Place Is Made',
     subtitle:
       'Short field notes from building the portfolio itself — the ASCII meadow, the lightweight dithering pipeline, and the choices that keep the interface calm.',
-    readLabel: 'Read note',
+    readLabel: 'Read full note',
+    collapseLabel: 'Collapse note',
+    expandHint: 'Click any note to expand the full entry',
     articles: [
       {
         id: 'living-ascii-field',
@@ -82,7 +86,9 @@ export const NOTES_COPY: Record<Locale, NotesSectionCopy> = {
     title: 'Як зроблено цей простір',
     subtitle:
       'Короткі польові нотатки про створення самого портфоліо — ASCII-луг, легкий конвеєр дизерингу й рішення, що зберігають інтерфейс спокійним.',
-    readLabel: 'Читати нотатку',
+    readLabel: 'Читати повністю',
+    collapseLabel: 'Згорнути нотатку',
+    expandHint: 'Натисніть на нотатку, щоб розгорнути повний текст',
     articles: [
       {
         id: 'living-ascii-field',
@@ -139,7 +145,9 @@ export const NOTES_COPY: Record<Locale, NotesSectionCopy> = {
     title: 'Как устроено это место',
     subtitle:
       'Короткие полевые заметки о создании самого портфолио — ASCII-луг, лёгкий конвейер дизеринга и решения, сохраняющие интерфейс спокойным.',
-    readLabel: 'Читать заметку',
+    readLabel: 'Читать полностью',
+    collapseLabel: 'Свернуть заметку',
+    expandHint: 'Нажмите на заметку, чтобы развернуть полный текст',
     articles: [
       {
         id: 'living-ascii-field',
